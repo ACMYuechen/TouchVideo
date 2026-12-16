@@ -4,8 +4,6 @@
 
 完整文档入口：[文档导航与阅读顺序](docs/README.md)。文档按产品、技术和交付分类，当前方案在对应主题文档中维护。
 
-当前首批代码：Go/go-zero 模块化单体 + GORM AutoMigrate，Go 工具链与 MySQL/Redis 全部容器化。测试服务器部署后置；任务与验收状态见 [工程基础建设计划](docs/delivery/modules/foundation.md)。
-
 本地准备 Docker/Compose、Make 和 Bash 后，从仓库根目录执行：
 
 ```bash
@@ -23,5 +21,6 @@ make ps
 | 工程基础建设的子任务和工期 | [工程基础建设计划](docs/delivery/modules/foundation.md) |
 | 发布准备与验收 | [发布检查表](docs/delivery/release-checklist.md) |
 | 重要决定的原因与演变 | [关键决策记录](docs/decisions.md) |
+| 文档应该改在哪里 | [内容归属与维护规则](docs/README.md#维护规则) |
 
 当前实现状态和执行顺序以任务计划为准；具体代码与文档改动由 Git 历史追溯。

@@ -1,6 +1,6 @@
 # 本地后端开发
 
-适用范围：E0-A。仓库包含一个 go-zero HTTP 服务、独立的 GORM AutoMigrate 命令，以及 MySQL/Redis 开发容器。Android、iOS、React 工程在各自阶段加入同一仓库的 `apps/` 目录。
+适用范围：本地后端开发、检查与环境复现。本文集中维护操作步骤；工程结构见 [技术方案](architecture.md)，实施进度见 [路线图](../delivery/roadmap.md)。
 
 ## 首次启动
 
@@ -16,6 +16,8 @@ make ps
 首次运行会从 `.env.example` 创建本地 `.env`，之后保留已有配置。默认 API 地址为 `http://127.0.0.1:8080`；MySQL/Redis 只在 Compose 网络中开放。示例凭证仅用于开发。
 
 `make up` 构建包含源码和 Go 工具链的开发镜像，依次启动数据服务、等待健康检查、执行 AutoMigrate、启动 API 并等待就绪。初次构建需要下载基础镜像和 Go 依赖；后续复用 Docker 构建缓存。修改 Go 源码后再次执行 `make up`，重建应用镜像并更新容器。
+
+依赖就绪等待有超时；构建、依赖启动、迁移或 API 就绪失败时，命令返回非零退出码并停止后续步骤。启动流程保留已有配置与数据卷。
 
 查看接口：
 
@@ -35,6 +37,8 @@ curl -i -H 'X-Request-ID: local-check' http://127.0.0.1:8080/readyz
 ## 开发命令
 
 ```bash
+make help       # 查看命令与宿主机前提
+make ps         # 查看容器运行与健康状态
 make logs       # 跟踪日志，Ctrl+C 仅退出日志查看
 make down       # 停止服务，保留数据卷
 make migrate    # 对已就绪的 MySQL 执行 AutoMigrate
@@ -43,6 +47,8 @@ make test       # 隔离环境集成、故障恢复和持久化验证
 make fmt        # 使用容器内 gofmt 格式化源码
 make generate   # 使用固定版本 goctl 从 .api 重新生成代码
 ```
+
+具体命令行为以根目录 [Makefile](../../Makefile) 和 [开发脚本](../../scripts/dev.sh) 为准；CI 接入时复用这些入口。
 
 `make check` 和 `make test` 都会先构建当前源码。测试命令创建 `touchvideo-test-*` 独立 Compose 项目、数据库和数据卷，API 使用随机本机端口；结束时只清理该测试项目。开发环境的数据卷不参与测试清理。集成测试通过 `integration` 构建标签启用，并要求测试环境标记；直接运行普通 `go test ./...` 只运行单元测试。
 
@@ -54,14 +60,13 @@ Go 服务入口为 `backend/touchvideo.go`，迁移入口为 `backend/cmd/migrat
 
 运行配置模板是 `backend/etc/touchvideo-api.yaml`。Compose 注入 `MYSQL_ADDR`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD`、`REDIS_ADDR`、`REDIS_PASSWORD`；Go 加载后校验必填项、连接池和超时设置。数据库密码不写入 YAML。
 
-| 项目 | 固定版本与维护入口 |
+精确版本直接维护在工程文件中；升级依赖或镜像时修改对应文件，涉及使用方式或兼容要求变化时再更新本指南。
+
+| 项目 | 版本维护入口 |
 | --- | --- |
-| Go 开发镜像 | `golang:1.26.12-trixie`；`deploy/backend.Dockerfile` |
-| go-zero / goctl | `v1.11.0`；`backend/go.mod` 与 Dockerfile |
-| GORM / MySQL 驱动 | `v1.31.2` / `v1.6.0`；`backend/go.mod` |
-| go-redis | `v9.24.1`；`backend/go.mod` |
-| MySQL | `mysql:8.4.13.1`；`deploy/compose.dev.yaml` |
-| Redis | `redis:8.2.13-alpine`；`deploy/compose.dev.yaml` |
+| Go 工具链与 goctl | [开发 Dockerfile](../../deploy/backend.Dockerfile)；Go 版本要求另见 [go.mod](../../backend/go.mod) |
+| go-zero、GORM、MySQL 驱动与 go-redis | [Go 依赖声明](../../backend/go.mod)与[依赖校验文件](../../backend/go.sum) |
+| MySQL、Redis 镜像 | [开发 Compose 配置](../../deploy/compose.dev.yaml) |
 
 Go 依赖校验值保存在 `backend/go.sum`。开发镜像内包含生成器、依赖缓存及编译工具；正式运行镜像与发布流水线在后续阶段安排。
 

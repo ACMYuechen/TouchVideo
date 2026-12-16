@@ -1,8 +1,8 @@
 # 技术方案与接口约定
 
-状态：2026-12-16 已实现模块化单体 + Go/go-zero + GORM AutoMigrate 的本地容器基础并通过验收。Kotlin Android、MySQL、Redis、React、Docker、自有服务器及 GitHub Actions + Docker Compose 方向已确定；视频服务、后续客户端工具链和部署参数待定。本地固定版本见 [运行说明](local-development.md)。技术负责人：待分配。
+用途：维护技术选型、工程结构、模块职责与接口边界。技术负责人：待分配。实施进度见 [路线图](../delivery/roadmap.md)，精确工具版本的维护入口见 [开发配置说明](local-development.md#配置与版本)。
 
-需求编号见 [MVP 需求](../product/mvp.md)。当前技术选型、未解决的问题和验证结果维护在本文件；重要选择的历史原因见 [关键决策记录](../decisions.md)。
+需求编号见 [MVP 需求](../product/mvp.md)。本文件区分已采纳方案、建议和待定事项；重要选择的历史原因见 [关键决策记录](../decisions.md)，执行结果从对应模块计划链接到验收记录。
 
 ## 选型记录
 
@@ -11,37 +11,37 @@
 | Android App | Kotlin 原生开发 | 首发已选；希望直接控制播放器、生命周期和性能调优，具体效果通过真机验证 |
 | iOS App | Swift 原生开发 | 已记录为后续方向，产品落地后安排，不进入首发排期 |
 | 用户侧 Web | React | 框架已选，后续承载大部分用户功能，届时确定具体功能与兼容范围 |
-| 后端 | Go + go-zero，模块化单体 | 已选；本次建立单个 HTTP API 进程，按业务模块组织代码 |
-| 数据访问与结构同步 | GORM + AutoMigrate | 已选；本次不引入版本化 SQL 迁移工具，具体执行边界见下文 |
+| 后端 | Go + go-zero，模块化单体 | 已选；初期使用单个 HTTP API 进程，按业务模块组织代码 |
+| 数据访问与结构同步 | GORM + AutoMigrate | 已选；结构同步与 Go 模型统一管理，具体执行边界见下文 |
 | 用户登录 | 手机号加短信验证码 | 已选；短信服务、签名模板、验证码与会话参数在账号模块开发前确定 |
 | 服务端数据库 | MySQL，使用 InnoDB | 已选，兼顾面试准备；在实际业务中验证事务、索引、迁移与恢复；自有服务器上的版本、实例和备份安排待定 |
 | 缓存与限流 | Redis | 已选，团队使用成熟；业务事实仍保存在数据库 |
 | 视频服务 | 一家厂商的上传、转码、审核和 CDN | 待定，记录成本及 SDK 授权 |
 | Web 运营管理后台 | React | 首发配套，框架已选；构建工具与组件库待定，与用户侧 Web 分别安排工作 |
 | 本地开发 | Docker Desktop + WSL 集成；Go 工具链、MySQL、Redis 全部容器化 | 已选；宿主机不需要安装项目 Go 工具链或数据服务，Makefile 提供统一入口 |
-| 容器化与部署 | Docker + Docker Compose；后续使用自有服务器 | 已选；服务分别使用镜像、统一编排，本次仅建设本地环境 |
-| CI/CD | GitHub Actions | 已采纳，尚未实施；托管 runner 检查构建，受控自托管 runner 部署，生产手动触发；GHCR 待网络验证 |
+| 容器化与部署 | Docker + Docker Compose；自有服务器 | 已选；服务分别使用镜像、统一编排，配置和数据独立管理 |
+| CI/CD | GitHub Actions | 已采纳；runner、产物和部署流程见 [CI/CD 方案](ci-cd.md) |
 
-## 本次后端工程约定
+## 后端工程约定
 
 - 使用 go-zero 的 HTTP 能力与工程结构，按需用固定版本的 goctl 从 `.api` 文件生成骨架。GORM 负责 MySQL 数据访问，不同时维护另一套数据库模型生成链路。[go-zero 官方项目说明](https://github.com/zeromicro/go-zero)。
 - 初期只运行一个 API 进程，账号、校园、视频等模块按实现顺序加入。RPC、服务发现和独立 Worker 在业务确有需要时增加。
 - HTTP 入口负责参数与响应，业务逻辑和数据访问分开；数据库与 Redis 连接集中初始化并注入，配置、日志和错误约定复用公共入口。
-- 业务接口采用 REST/JSON，前缀预留 `/api/v1`；本次提供 `/healthz` 和 `/readyz`。前者检查进程，后者检查 MySQL/Redis 是否可用。
+- 业务接口采用 REST/JSON，前缀预留 `/api/v1`；`/healthz` 检查进程，`/readyz` 检查 MySQL/Redis 是否可用。
 - Go 与 goctl 在开发镜像内运行，MySQL/Redis 各用独立镜像；通过 Compose 服务名访问依赖，避免容器内误用宿主机 `localhost`。
 - 开发代码可挂载到 Go 容器，工具缓存与数据卷独立管理；镜像版本在实施时核对兼容性并锁定。
 
-目录划分如下，后续端在对应任务开始时创建：
+目录职责约定如下，具体目录在对应任务开始时创建，避免为未来功能预建空工程：
 
-| 路径 | 用途 | 建设时机 |
-| --- | --- | --- |
-| `backend/` | Go module、API 定义、配置示例、go-zero 服务与 GORM 模型/迁移入口 | 已创建 |
-| `deploy/` | Dockerfile、开发 Compose 配置及后续环境配置 | 已创建本地部分 |
-| `scripts/` | Makefile 调用的启动与隔离验证脚本 | 已创建 |
-| `Makefile`、`.env.example` | 根目录命令入口与本地环境示例；真实 `.env` 忽略提交 | 已创建 |
-| `apps/android/`、`apps/admin/` | Kotlin Android 与 React 运营后台，各自独立工程 | 后续 |
-| `apps/ios/`、`apps/web/` | Swift iOS 与 React 用户端，各自独立工程 | 产品落地后安排 |
-| `docs/` | 当前分类文档与验收记录 | 已有，持续维护 |
+| 路径 | 用途 |
+| --- | --- |
+| `backend/` | Go module、API 定义、配置示例、go-zero 服务与 GORM 模型/迁移入口 |
+| `deploy/` | Dockerfile、Compose 配置及各环境部署配置 |
+| `scripts/` | Makefile 调用的启动与隔离验证脚本 |
+| `Makefile`、`.env.example` | 根目录命令入口与本地环境示例；真实 `.env` 忽略提交 |
+| `apps/android/`、`apps/admin/` | Kotlin Android 与 React 运营后台，各自独立工程 |
+| `apps/ios/`、`apps/web/` | Swift iOS 与 React 用户端，各自独立工程 |
+| `docs/` | 分类文档与验收记录 |
 
 Go module 使用 `github.com/ACMYuechen/TouchVideo/backend`。所有端采用同仓库管理，各自维护依赖、构建和发布；业务模块随需求加入，不为后续功能预建空包或业务表。
 
@@ -49,9 +49,9 @@ Go module 使用 `github.com/ACMYuechen/TouchVideo/backend`。所有端采用同
 
 ## GORM AutoMigrate 约定
 
-- 本次以 Go 模型和统一注册入口作为表结构定义，使用 GORM AutoMigrate，同步代码提交以追溯变更；不维护 SQL 迁移编号或“已应用版本”表。
-- 本地 `make up` 等待数据服务就绪后调用 AutoMigrate，成功后启动 API 并检查就绪状态；`make migrate` 可单独执行同一入口。失败返回非零状态并停止后续启动步骤，重复执行验证数据保留。
-- 当前没有确定的业务表。迁移能力通过临时测试库和测试专用模型验证；开发库的模型列表为空时明确记录，不把空列表执行成功当作建表验证通过。
+- 以 Go 模型和统一注册入口作为表结构定义，使用 GORM AutoMigrate，同步代码提交以追溯变更；不维护 SQL 迁移编号或“已应用版本”表。
+- 迁移入口独立于 API 启动，失败必须阻止后续启动或部署；本地调用方式见 [开发指南](local-development.md#开发命令)。
+- 业务表随对应模块确定；模型列表为空时明确记录跳过。建表、结构变更及数据保留在隔离测试库中验证，不把空列表执行成功当作建表验证通过。
 - AutoMigrate 能创建缺少的表、列、约束和索引，并处理部分列属性变化；不会自动删除废弃列。改名、删除、数据转换及自动回滚不纳入它的自动保证，遇到具体需求时另行设计操作。[GORM AutoMigrate 官方说明](https://gorm.io/docs/migration.html)。
 - 后续测试/生产沿用统一迁移入口，由受控部署步骤串行调用，记录模型对应的源码提交和执行结果；不让多个应用副本并发修改结构。生产启用前验证权限、备份及兼容性，具体流程随部署阶段补齐。
 
@@ -85,7 +85,7 @@ Go module 使用 `github.com/ACMYuechen/TouchVideo/backend`。所有端采用同
 
 ## 首条链路的数据与状态
 
-进入对应业务模块时，再明确用户、学校及用户归属、视频、上传会话、处理任务、审核记录、审计记录的字段、唯一约束和索引。GORM 模型与 AutoMigrate 入口进入版本控制，本次骨架不提前定义这些业务表。
+进入对应业务模块时，再明确用户、学校及用户归属、视频、上传会话、处理任务、审核记录、审计记录的字段、唯一约束和索引。GORM 模型与 AutoMigrate 入口进入版本控制。
 
 校园规则确定后明确 `campus_id` 的可信来源和可修改范围。建议作品保存发布时的学校归属，用户换校不自动迁移旧作品；具体行为以 R-09 的产品规则为准。校园内容流的缓存键和分页上下文包含学校维度，服务端校验请求与当前规则一致。若要求限制跨校访问，详情、播放凭证、主页和互动接口也需要鉴权，不能只过滤列表。
 
@@ -103,7 +103,7 @@ Go module 使用 `github.com/ACMYuechen/TouchVideo/backend`。所有端采用同
 
 ## 接口约定
 
-HTTP 接口定义以 go-zero `.api` 文件为源，App、后台和后端按同一契约协作；需要 OpenAPI 展示或客户端工具时再补充转换与校验流程，避免独立维护两份接口定义。接口变更时同步更新契约、生成代码和响应示例。
+HTTP 接口定义以 [go-zero API 契约](../../backend/api/touchvideo.api) 为源，App、后台和后端按同一契约协作；需要 OpenAPI 展示或客户端工具时再补充转换与校验流程，避免独立维护两份接口定义。接口变更时同步更新契约、生成代码和响应示例。
 
 每个接口至少写清：请求字段、成功响应、业务错误、身份和资源权限、幂等规则、分页方式，以及可供客户端开发使用的示例。
 

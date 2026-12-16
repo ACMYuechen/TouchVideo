@@ -31,3 +31,18 @@
 独立目录复现使用同一 WSL/Docker 开发机，复用了已下载的基础镜像和构建缓存；未验证其他物理服务器、其他 CPU 架构或离线迁移。当前开发数据库没有业务模型，AutoMigrate 明确记录跳过，建表能力由隔离测试模型验证。
 
 GitHub Actions、测试/生产部署、业务登录、Android、iOS 和 React 工程均不属于本次已完成项。数据库已有数据的跨机迁移需要独立备份恢复流程。
+
+## 追溯信息补充（2026-12-16）
+
+因文档整理将精确版本的维护位置收回工程配置，在此补充当次验收的版本快照，避免原正文引用的开发指南随升级变化。验收对应代码已归档为本地提交 `86decf4`；原文“验收时尚未提交”保留当时事实，本补充不表示重新执行验收。
+
+| 项目 | 当次版本 |
+| --- | --- |
+| Go 开发镜像 | `golang:1.26.12-trixie` |
+| go-zero / goctl | `v1.11.0` |
+| GORM / GORM MySQL 驱动 | `v1.31.2` / `v1.6.0` |
+| go-redis | `v9.24.1` |
+| MySQL | `mysql:8.4.13.1` |
+| Redis | `redis:8.2.13-alpine` |
+
+版本来源为该提交下的 `deploy/backend.Dockerfile`、`backend/go.mod` 与 `deploy/compose.dev.yaml`；验收脚本亦以该提交下的 `scripts/dev.sh` 为准，可通过 `git show 86decf4:<仓库内路径>` 复查。

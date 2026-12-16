@@ -1,8 +1,6 @@
 # CI/CD 与部署方案
 
-状态：2026-12-16 已采纳 GitHub Actions + Docker Compose，尚未接入实际流水线。本次只建设 Go/go-zero + GORM 的本地全容器开发环境；Android、React 后台、远程 CI 和自有服务器部署按后续阶段实施。
-
-当前已创建后端骨架、开发镜像、Compose 和 Makefile 命令；Docker Desktop WSL 集成已接通。本地操作说明见 [本地后端开发](local-development.md)，验收状态见 [工程基础建设计划](../delivery/modules/foundation.md)。测试服务器暂不部署；用户侧 React Web 与 Swift/iOS 后续再接入。
+用途：维护检查与构建流水线、产物、环境部署和回滚方案。方案的实施顺序与状态见 [路线图](../delivery/roadmap.md)，子任务见 [工程基础建设计划](../delivery/modules/foundation.md)。本地启动、命令和配置统一见 [本地开发指南](local-development.md)。
 
 ## 已采纳的组合
 
@@ -12,46 +10,15 @@ CI 指每次改动后的检查、测试和构建；CD 后续采用测试环境�
 
 GitHub Actions 支持按 PR、推送和手动事件执行工作流，并提供托管及自托管 runner；因此现有仓库可直接接入。[GitHub Actions 官方说明](https://docs.github.com/en/actions/get-started/understand-github-actions)。
 
-## 本次本地容器环境与 Makefile
+## 复用本地检查入口
 
-Windows 开发机使用 Docker Desktop 的 WSL 2 引擎，在 `Settings > Resources > WSL Integration` 启用当前发行版；使用 Linux 容器。实施时检查 WSL 内的 `docker version` 能同时访问客户端与服务端，且 `docker compose version` 可执行。[Docker Desktop WSL 官方说明](https://docs.docker.com/desktop/features/wsl/)。
+流水线调用仓库的 Makefile 和脚本，具体行为以 [开发命令](local-development.md#开发命令) 为准。CI 使用独立测试实例及数据卷，任一步检查、构建或迁移失败即阻断后续流程；不连接开发或生产数据库。
 
-Go 开发服务、MySQL 和 Redis 分别使用镜像，由 Compose 管理网络、服务和数据卷；Go 工具链也包含在开发镜像中。Compose 支持用统一配置启动多个服务，符合本项目的一键开发环境目标。[Docker Compose 官方说明](https://docs.docker.com/compose/)。
-
-| 容器/资源 | 本次安排 |
-| --- | --- |
-| Go 开发服务 | 固定 Go/goctl 版本，在容器中编译、运行和检查；按需挂载源码，依赖与构建缓存独立管理 |
-| MySQL | 固定镜像版本，InnoDB，开发数据库与账号由本地配置初始化，使用独立命名卷 |
-| Redis | 固定镜像版本，启用开发数据持久化并使用独立命名卷 |
-| 配置 | 提供 `.env.example`；首次启动创建仅用于开发的 `.env`，已有文件不覆盖，真实配置忽略提交 |
-| 网络 | 服务间使用 Compose 服务名；API 默认供本机访问，MySQL/Redis 默认只在容器网络可达；后续真机联调再配置访问地址 |
-
-仓库根目录提供以下命令，宿主机无需安装 Go/MySQL/Redis：
-
-| 命令 | 约定行为 |
-| --- | --- |
-| `make help` | 显示可用命令及环境前提 |
-| `make up` | 检查 Docker/Compose，准备本地配置，构建或复用镜像，启动 MySQL/Redis 并等待就绪，执行 AutoMigrate，启动 API 并等待 `/readyz` 成功 |
-| `make down` | 停止并移除本项目容器与网络，保留数据卷 |
-| `make logs` | 查看本项目服务日志 |
-| `make ps` | 查看容器运行与健康状态 |
-| `make migrate` | 在容器中运行统一 GORM AutoMigrate 入口；需要 MySQL 就绪，重复执行不得破坏已有数据 |
-| `make check` | 在容器中执行格式校验、`go vet`、单元测试和编译，任一步失败返回非零退出码 |
-| `make test` | 使用独立测试实例/数据库验证迁移、连接及依赖故障，不清理或覆盖开发数据卷 |
-| `make fmt` | 在容器内格式化挂载的 Go 源码，文件保留宿主机用户所有权 |
-| `make generate` | 用固定版本 goctl 从 `.api` 生成代码，生成后检查差异 |
-
-`make up` 必须支持从干净检出目录启动，也能在已有开发数据上重复运行；等待有超时，拉取、构建、迁移或就绪检查失败均返回非零退出码。它不只报告“容器已创建”。启动命令不执行删除卷、清空数据库或覆盖现有配置等操作。
-
-本地迁移使用 [GORM AutoMigrate 约定](architecture.md)，不引入版本化 SQL 迁移工具。`make up` 自动调用迁移入口，`make migrate` 用于单独执行；后续 CI 复用检查与迁移入口。
-
-移植到其他兼容 Linux 主机时，准备 Docker Engine、Compose、Make 与镜像/依赖访问能力，获取仓库及目标环境配置后复用启动入口。Docker Desktop 是本地 Windows/WSL 的选择，不要求 Linux 服务器安装 Desktop。配置使用相对路径或命名卷，不绑定当前开发机绝对路径；镜像需匹配目标 CPU 架构。
-
-本次验收使用新的检出目录和独立 Compose 项目复现本地环境，实际服务器验证后置。已有数据另行备份恢复，复制镜像不会复制 MySQL/Redis 数据；离线镜像分发、生产部署配置与生产数据迁移另行规划。
+本地环境复现与服务器部署分别验收。部署使用目标环境配置、权限及数据服务，迁移入口遵循 [GORM AutoMigrate 约定](architecture.md#gorm-automigrate-约定)。
 
 ## 自有服务器的连接方式
 
-本节为 E0-C 及后续发布的部署方案，本次不创建 runner、不配置服务器凭证、不执行远程部署。
+本节供测试部署及正式发布阶段实施，实际接入需要完成相应资源和权限核实。
 
 建议在独立主机或隔离虚拟机运行部署 runner，由它在内网访问测试/生产目标，通过受限部署账号执行固定脚本。构建 Go、React、Android 的工作不占用生产应用主机。
 
@@ -78,7 +45,7 @@ flowchart LR
 
 | 环境 | 运行内容 | 数据与凭证 |
 | --- | --- | --- |
-| 本地开发（本次） | 容器内 Go 工具链/API、MySQL、Redis，由 Makefile + Compose 启动 | 独立开发配置与持久化数据卷；React 后续接入 |
+| 本地开发 | 见 [本地开发指南](local-development.md) | 独立开发配置与持久化数据卷 |
 | CI | 编译测试、必要的临时 MySQL/Redis | 独立测试数据，不接入生产数据库 |
 | 自有测试环境 | API、Worker、运营后台及测试数据实例 | 测试域名、测试视频资源及独立账号 |
 | 自有生产环境 | 已验证的应用镜像、正式数据实例 | 独立凭证、持久化目录、备份和告警 |
@@ -99,7 +66,7 @@ Docker 官方提供单服务器 Compose 生产部署方案。它适合初期明�
 | 生产发布 | 发布负责人选定已在测试环境验证的版本，触发受控部署 | 同一镜像摘要、迁移与配置记录、验证结果 |
 | Android 正式交付 | 选择已检查的源码版本，受控构建并签名，再验证正式产物 | 带版本号的签名 APK；渠道需要时另产 AAB |
 
-检查项在模块存在时接入。当前 Go 骨架已具备容器内检查与集成验证，接入 CI 时复用这些入口；未创建的客户端模块不提前配置空检查，不把跳过检查视为该模块已通过。
+检查项在模块存在时接入，Go 检查复用本地入口；未创建的客户端模块不提前配置空检查，不把跳过检查视为该模块已通过。
 
 | 模块 | 首批检查建议 | 后续增加条件 |
 | --- | --- | --- |
@@ -145,23 +112,15 @@ CI 默认只读仓库，发布镜像或部署时才授予对应权限；第三�
 
 预算分别记录托管 runner 用量、构建产物与镜像存储、自有执行机资源、备份和维护时间，按当前套餐核算，不把自有服务器视为零成本。建议普通测试产物保留 7～14 天，正式版本按发布与回滚需要保留，并设置容量告警。[GitHub Actions 计费说明](https://docs.github.com/en/billing/concepts/product-billing/github-actions)。
 
-## 实施顺序与待填信息
-
-| 阶段 | 交付内容 | 关联任务 |
-| --- | --- | --- |
-| E0-A：本地后端基础（本次） | 全容器 Go/MySQL/Redis、AutoMigrate、Makefile 和本地复现检查；不接远程部署 | T-05 的本地部分；INIT-01～04、INIT-07/10 的本地部分 |
-| E0-B：客户端与基础 CI | 后端 PR 检查先接入；Android/后台就绪后补充实际检查和构建产物，故意失败能阻断构建 | INIT-05～08 的对应部分 |
-| E0-C：测试部署 | 核实服务器与镜像仓库，main 发布清单、部署与健康检查、Android/后台联调 | INIT-02（服务器）、INIT-09、INIT-10（完整） |
-| 对外测试准备 | 自有数据服务备份恢复、生产部署和回滚、正式签名与安装升级 | T-13、T-14 |
+## 接入前待填信息
 
 建议将工作流拆为检查、镜像构建、测试部署、生产发布和 Android 正式交付；应用仓库与私有部署仓库的实际归属取决于权限方案。部署脚本与 Compose 配置进入版本控制，工作流调用同一套脚本，避免只能在 CI 页面中复现操作。
 
-按阶段补齐以下信息，不将后续服务器资源当作当前本地开发的前置条件：
+下列信息在对应接入任务开始时补齐，任务顺序和依赖见路线图与模块计划：
 
-- 本次：Docker Desktop WSL 集成、Make、Go/goctl/go-zero/GORM 与 MySQL/Redis 兼容版本、镜像及 Go 依赖源连通性、本地端口与卷配置。
 - 基础 CI 接入前：GitHub 仓库可见性、套餐、工作流权限、维护人员、构建工具与产物格式。
 - Android/后台接入前：Node/JDK/Gradle/SDK 等工具链与依赖源、应用标识、测试包签名及设备联调方式。
 - 测试部署前：服务器系统、CPU 架构、容量与访问路径，镜像仓库连通性和读取权限，独立部署执行机或隔离虚拟机、部署 runner 权限及发布清单。
 - 生产发布前：测试/生产隔离、生产数据目录与备份恢复目标、正式签名与分发、发布和运维负责人。
 
-验收记录汇总到 [发布与运行验收](../delivery/release-checklist.md)，任务安排见 [里程碑与任务清单](../delivery/roadmap.md)。
+任务验收证据由对应模块计划引用；版本发布时使用 [发布检查表](../delivery/release-checklist.md) 形成独立执行记录。
