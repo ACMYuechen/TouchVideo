@@ -1,0 +1,24 @@
+Name: touchvideo-api
+Host: 0.0.0.0
+Port: 8080
+Mode: dev
+Timeout: 5000
+Log:
+  ServiceName: touchvideo-api
+  Mode: console
+  Encoding: json
+  Level: info
+  Stat: false
+MySQL:
+  Addr: mysql:3306
+  Database: touchvideo
+  User: touchvideo
+  MaxOpenConns: 10
+  MaxIdleConns: 5
+  ConnMaxLifetime: 5m
+  Timeout: 5s
+Redis:
+  Addr: redis:6379
+  DB: 0
+  Timeout: 2s
+ReadinessTimeout: 2s

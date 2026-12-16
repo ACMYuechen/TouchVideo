@@ -1,0 +1,30 @@
+syntax = "v1"
+
+info (
+	title:   "TouchVideo API"
+	desc:    "Local foundation: process health and dependency readiness"
+	version: "v1"
+)
+
+type HealthData {
+	Status string `json:"status"`
+}
+
+type HealthResponse {
+	Code      string     `json:"code"`
+	Message   string     `json:"message"`
+	Data      HealthData `json:"data"`
+	RequestID string     `json:"request_id"`
+}
+
+@server (
+	group: health
+)
+service touchvideo-api {
+	@handler Healthz
+	get /healthz returns (HealthResponse)
+
+	@handler Readyz
+	get /readyz returns (HealthResponse)
+}
+

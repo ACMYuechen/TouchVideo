@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+backend/bin/
+backend/coverage.out
+*.log
+.DS_Store
+.idea/
