@@ -2,7 +2,7 @@
 
 面向校园学生同校互动的短视频项目，首发 Android App，配套运营管理后台。
 
-完整文档入口：[文档导航与阅读顺序](docs/README.md)。文档按产品、技术和交付分类，当前方案在对应主题文档中维护。
+新人先读 [工程基础](docs/delivery/modules/foundation.md)，了解已有能力、代码入口和后续工作，再按下面的步骤启动项目。产品规则在开发对应功能时查阅 [MVP 需求](docs/product/mvp.md)。
 
 本地准备 Docker/Compose、Make 和 Bash 后，从仓库根目录执行：
 
@@ -15,12 +15,9 @@ make ps
 
 | 想了解什么 | 入口 |
 | --- | --- |
-| 产品定位、首版范围和人员投入 | [项目简报](docs/product/brief.md)、[MVP 需求](docs/product/mvp.md) |
-| 技术选型与部署方式 | [技术方案](docs/engineering/architecture.md)、[CI/CD 方案](docs/engineering/ci-cd.md) |
-| 当前工作、依赖及下一阶段 | [里程碑与任务清单](docs/delivery/roadmap.md) |
-| 工程基础建设的子任务和工期 | [工程基础建设计划](docs/delivery/modules/foundation.md) |
-| 发布准备与验收 | [发布检查表](docs/delivery/release-checklist.md) |
-| 重要决定的原因与演变 | [关键决策记录](docs/decisions.md) |
-| 文档应该改在哪里 | [内容归属与维护规则](docs/README.md#维护规则) |
+| 项目做到哪里、代码从哪里读 | [工程基础](docs/delivery/modules/foundation.md) |
+| 配置环境、修改代码和运行检查 | [本地后端开发](docs/engineering/local-development.md) |
+| 产品定位与具体功能 | [项目简报](docs/product/brief.md)、[MVP 需求](docs/product/mvp.md) |
+| 其他资料与文档维护方式 | [文档导航](docs/README.md) |
 
-当前实现状态和执行顺序以任务计划为准；具体代码与文档改动由 Git 历史追溯。
+开发时先跑通 `/readyz`，再沿工程基础中的请求链路阅读代码；第一个改动的操作步骤见 [开始修改代码](docs/engineering/local-development.md#开始修改代码)。

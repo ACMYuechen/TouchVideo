@@ -4,25 +4,27 @@
 
 以下按确认顺序排列，DEC-001～008 为早期沟通的回顾整理。早期决定未单独记录准确日期，因此不补造日期；已有提交仅作为追溯入口，提交时间不等同于实际决策时间。后续新增决定使用当次确认日期。
 
+2026-12-17 文档精简：修复已删除文档的引用，原决策中的阶段、工期及部署规划保留为历史背景。当前工程能力见 [工程基础](delivery/modules/foundation.md)，旧方案可通过 Git 历史查阅。
+
 | 编号 | 日期 | 状态 | 决定、原因及影响 | 追溯与当前文档 |
 | --- | --- | --- | --- | --- |
 | DEC-001 | 未单独记录 | 已采纳 | 面向大陆校园学生的同校短视频互动。将校园相关性与互动作为产品假设；周边商家广告作为待验证的商业方向。 | 提交 `4aeeb4b`；[项目简报](product/brief.md) |
 | DEC-002 | 未单独记录 | 已采纳 | Android 原生首发，用户侧 Web 后续承载大部分功能，iOS 在产品落地后补充；运营后台配套首发。依据用户明确的交付顺序安排各端工作量。 | 提交 `4aeeb4b`；[MVP 需求](product/mvp.md) |
-| DEC-003 | 未单独记录 | 已采纳 | 原生移动端采用 Kotlin/Swift 方向，后端采用团队熟悉的 Go 和 Redis；后续明确 React 用于运营后台及用户侧 Web，Docker 用于容器化。React 的额外比较依据未单独记录。 | 提交 `4aeeb4b`、`3b3dca8`；[技术方案](engineering/architecture.md) |
-| DEC-004 | 未单独记录 | 已采纳 | 服务端数据库采用 MySQL，用户明确提出兼顾面试准备；工程验收仍验证真实业务中的事务、索引、迁移与恢复。 | 提交 `3b3dca8`；[技术方案](engineering/architecture.md) |
-| DEC-005 | 未单独记录 | 已采纳 | 测试和生产使用团队自有服务器，按用户的部署安排设计环境、网络与恢复责任。当时 GitHub Actions 和 Docker Compose 为推荐方案，之后由 DEC-012 确认；自有服务器的部署归属保持有效。 | 提交 `3b3dca8`；DEC-012；[CI/CD 方案](engineering/ci-cd.md) |
-| DEC-006 | 未单独记录 | 已采纳 | 初期由 1 人全职建设，后续功能可拆分时再安排多人协作；原 3～5 人设想保留为扩展参考。首模块改为工程基础建设，估时按单人顺序投入计算。 | 早期规划中已确认；[项目简报](product/brief.md)、[工程基础建设计划](delivery/modules/foundation.md) |
+| DEC-003 | 未单独记录 | 已采纳 | 原生移动端采用 Kotlin/Swift 方向，后端采用团队熟悉的 Go 和 Redis；后续明确 React 用于运营后台及用户侧 Web，Docker 用于容器化。React 的额外比较依据未单独记录。 | 提交 `4aeeb4b`、`3b3dca8`；[工程基础](delivery/modules/foundation.md) |
+| DEC-004 | 未单独记录 | 已采纳 | 服务端数据库采用 MySQL，用户明确提出兼顾面试准备；工程验收仍验证真实业务中的事务、索引、迁移与恢复。 | 提交 `3b3dca8`；[工程基础](delivery/modules/foundation.md) |
+| DEC-005 | 未单独记录 | 已采纳 | 测试和生产使用团队自有服务器，按用户的部署安排设计环境、网络与恢复责任。当时 GitHub Actions 和 Docker Compose 为推荐方案，之后由 DEC-012 确认；自有服务器的部署归属保持有效。 | 提交 `3b3dca8`；DEC-012；[项目简报](product/brief.md) |
+| DEC-006 | 未单独记录 | 已采纳 | 初期由 1 人全职建设，后续功能可拆分时再安排多人协作；原 3～5 人设想保留为扩展参考。首模块改为工程基础建设，估时按单人顺序投入计算。 | 早期规划中已确认；[项目简报](product/brief.md) |
 | DEC-007 | 未单独记录 | 已采纳 | 首版登录采用手机号加短信验证码，依据用户明确选择。短信供应商、频控及会话细节在账号模块实施前确定。 | 早期规划中已确认；[MVP 需求](product/mvp.md) |
 | DEC-008 | 早期分类整理，确切日期见提交记录 | 已采纳 | 文档采用产品、技术和交付分类，首页提供阅读顺序，关键决策记录保留演变。降低文件增多后的查找成本，并减少同一事实的多处维护；具体维护边界由 DEC-014 补充。 | [文档导航](README.md) |
-| DEC-009 | 2026-12-16 | 已采纳 | 用户明确选择模块化单体 + Go/go-zero + GORM；使用 GORM AutoMigrate，同步管理模型与调用入口，不引入此前建议的版本化 SQL 迁移工具。复杂结构变更与数据转换按实际需求另行设计。 | [技术方案](engineering/architecture.md) |
+| DEC-009 | 2026-12-16 | 已采纳 | 用户明确选择模块化单体 + Go/go-zero + GORM；使用 GORM AutoMigrate，同步管理模型与调用入口，不引入此前建议的版本化 SQL 迁移工具。复杂结构变更与数据转换按实际需求另行设计。 | [工程基础](delivery/modules/foundation.md) |
 | DEC-010 | 2026-12-16 | 已采纳 | Go 工具链、MySQL、Redis 全部容器化，本地使用 Docker Desktop WSL 集成，由 Makefile + Compose 一键启动。工程约定为服务分别使用镜像、统一编排，配置与数据卷独立；环境可复现，已有数据另行备份恢复。 | [本地运行约定](engineering/local-development.md) |
-| DEC-011 | 2026-12-16 | 已采纳 | 首批只做本地后端骨架、MySQL/Redis、AutoMigrate 与 Makefile。测试服务器部署后置，不阻塞本地开发；E0 分为本地后端、客户端与基础 CI、测试部署三阶段，原完整 E0 的 12 日估算作为历史记录保留。 | [工程基础建设计划](delivery/modules/foundation.md)、[任务清单](delivery/roadmap.md) |
-| DEC-012 | 2026-12-16 | 已采纳 | 采用 GitHub Actions + Docker Compose，托管 runner 检查构建，受控自托管 runner 部署，生产手动触发。镜像仓库优先验证 GHCR，实际网络和权限在对应接入阶段核实；流水线在本地基础之后接入。 | [CI/CD 方案](engineering/ci-cd.md) |
-| DEC-013 | 2026-12-16 | 已采纳 | 后端、Android、iOS、React 运营后台和 React 用户端使用同一仓库，各端独立工程、依赖和发布。后端沿用 go-zero 基础结构，业务随模块增加；首批交付仅覆盖后端工程。用户已确认目录方案与分仓策略。 | [技术方案](engineering/architecture.md) |
+| DEC-011 | 2026-12-16 | 已采纳 | 首批只做本地后端骨架、MySQL/Redis、AutoMigrate 与 Makefile。测试服务器部署后置，不阻塞本地开发；E0 分为本地后端、客户端与基础 CI、测试部署三阶段，原完整 E0 的 12 日估算作为历史记录保留。 | [工程基础](delivery/modules/foundation.md)；原计划可用 `git show c2894d6:docs/delivery/modules/foundation.md` 查阅 |
+| DEC-012 | 2026-12-16 | 已采纳 | 采用 GitHub Actions + Docker Compose，托管 runner 检查构建，受控自托管 runner 部署，生产手动触发。镜像仓库优先验证 GHCR，实际网络和权限在对应接入阶段核实；流水线在本地基础之后接入。 | [后端 CI 用法](engineering/local-development.md#后端-ci)；原部署方案可用 `git show c2894d6:docs/engineering/ci-cd.md` 查阅 |
+| DEC-013 | 2026-12-16 | 已采纳 | 后端、Android、iOS、React 运营后台和 React 用户端使用同一仓库，各端独立工程、依赖和发布。后端沿用 go-zero 基础结构，业务随模块增加；首批交付仅覆盖后端工程。用户已确认目录方案与分仓策略。 | [工程基础](delivery/modules/foundation.md) |
 | DEC-014 | 2026-12-16 | 已采纳 | 在既有分类基础上，按信息归属维护文档，区分阶段进度、子任务状态、技术约定和历史证据，减少普通开发的连带修改。团队维护规则统一保存在项目文档中，根目录 AGENTS.md 引用规则正文，使人员与 AI 协作共用同一入口。 | [维护规则](README.md#维护规则)、[AI 协作入口](../AGENTS.md) |
 
 ## 后续记录方式
 
-新增重要决定记录编号、实际日期、状态、结论、原因、影响范围和相关文档。状态遵循 [维护规则](README.md#维护规则)，只表达决定的生命周期，实施进度由任务计划维护。
+新增重要决定记录编号、实际日期、状态、结论、原因、影响范围和相关文档。状态使用“建议 / 已采纳 / 已替代 / 已废弃”，只表达决定的生命周期；实施进度见工程基础。
 
 决定被替代时新增条目说明原因，保留原记录的背景和结论，在原条目注明替代关系；仅被后续细化时保留已采纳状态并链接补充条目。普通任务完成、修正文案、格式或链接的变化由任务状态与 Git 追溯，无需新增决定。

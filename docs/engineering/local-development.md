@@ -1,6 +1,6 @@
 # 本地后端开发
 
-适用范围：本地后端开发、检查与环境复现。本文集中维护操作步骤；工程结构见 [技术方案](architecture.md)，实施进度见 [路线图](../delivery/roadmap.md)。
+适用范围：本地后端开发、检查与环境复现。已有能力和代码入口见 [工程基础](../delivery/modules/foundation.md)，本文说明如何启动和修改项目。
 
 ## 首次启动
 
@@ -48,13 +48,26 @@ make fmt        # 使用容器内 gofmt 格式化源码
 make generate   # 使用固定版本 goctl 从 .api 重新生成代码
 ```
 
-具体命令行为以根目录 [Makefile](../../Makefile) 和 [开发脚本](../../scripts/dev.sh) 为准；CI 接入时复用这些入口。
+具体命令行为以根目录 [Makefile](../../Makefile) 和 [开发脚本](../../scripts/dev.sh) 为准；后端 CI 复用这些入口。
 
 `make check` 和 `make test` 都会先构建当前源码。测试命令创建 `touchvideo-test-*` 独立 Compose 项目、数据库和数据卷，API 使用随机本机端口；结束时只清理该测试项目。开发环境的数据卷不参与测试清理。集成测试通过 `integration` 构建标签启用，并要求测试环境标记；直接运行普通 `go test ./...` 只运行单元测试。
 
 `make fmt` 和 `make generate` 临时挂载当前仓库的 `backend/`，以宿主机用户身份写入源码。API 定义位于 `backend/api/touchvideo.api`；生成器管理的文件带有 `DO NOT EDIT` 标记。业务逻辑、配置和依赖组装修改各自可编辑文件，生成后检查差异并运行 `make check`。
 
-Go 服务入口为 `backend/touchvideo.go`，迁移入口为 `backend/cmd/migrate/main.go`；两者共用 `internal/config`、`internal/infra` 和迁移注册约定。当前模型注册表为空，启动日志会明确显示跳过业务表迁移；集成测试使用专用模型验证建表、增加字段、重复执行和数据保留。
+Go 服务入口为 `backend/touchvideo.go`，迁移入口为 `backend/cmd/migrate/main.go`；两者共用配置与连接代码。模型注册表为空时，迁移日志明确显示跳过；集成测试使用专用模型验证建表、增加字段、重复执行和数据保留。
+
+## 开始修改代码
+
+1. 先运行 `make up`，确认 `/readyz` 返回 200，再沿 [工程基础](../delivery/modules/foundation.md#代码从哪里读) 中的请求链路阅读代码。
+2. 接口变化先修改 [API 定义](../../backend/api/touchvideo.api)，执行 `make generate` 并检查差异；手写逻辑放在可编辑文件中。后续业务能力按需放入 `backend/internal/modules/<模块名>/`，由 logic 调用。
+3. 新增业务模型时，在 [Models](../../backend/internal/migration/migrate.go) 中注册，由独立迁移入口执行 AutoMigrate；改名、删除和数据转换需单独设计，不能视为自动完成。
+4. 修改后执行 `make fmt`、`make check`；涉及数据库、Redis 或启动流程时再运行 `make test`。重新执行 `make up` 验证接口行为，并更新实际受影响的文档。
+
+## 后端 CI
+
+[Backend CI](../../.github/workflows/backend-ci.yml) 在 PR、main 分支收到推送或手动触发时运行，依次执行 `make check`、`make test` 并上传检查日志。精确触发条件和配置以工作流为准。
+
+在 GitHub Actions 中查看对应提交的运行结果和 `backend-ci-logs-*` 附件。验收需覆盖正常运行、失败能正确报错及日志可定位；本地命令通过不等于远端验收完成，验收状态记在工程基础中。
 
 ## 配置与版本
 
@@ -87,4 +100,4 @@ MySQL 官方镜像的初始化环境变量只在空数据目录上创建库和�
 
 复现验证可以使用新的检出目录和独立项目名，例如 `COMPOSE_PROJECT_NAME=touchvideo-repro API_PORT=18080 make up`。这会创建单独的开发容器和数据卷；常规 `make down` 也需要指定相同项目名。实际服务器部署、离线分发和生产数据迁移在后续阶段验证。
 
-技术边界见 [技术方案](architecture.md)，后续流水线见 [CI/CD 方案](ci-cd.md)，任务与验收见 [工程基础建设计划](../delivery/modules/foundation.md)。
+已有能力与后续工作见 [工程基础](../delivery/modules/foundation.md)，选型背景见 [关键决策记录](../decisions.md)。
