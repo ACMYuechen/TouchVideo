@@ -16,6 +16,73 @@ if ! docker info >/dev/null 2>&1; then
 fi
 docker compose version >/dev/null
 
+# Share the pinned Go/goctl stage between code generation and application
+# builds. Changes to the Dockerfile invalidate the local tools image.
+prepare_tools() {
+  local image="touchvideo-tools:$(cksum < deploy/backend.Dockerfile | awk '{print $1}')"
+  if ! docker image inspect "$image" >/dev/null 2>&1; then
+    docker build --target tools -t "$image" -f deploy/backend.Dockerfile .
+  fi
+  export TOUCHVIDEO_TOOLS_IMAGE="$image"
+}
+
+# Code generation also works before the application compiles.
+case "${1:-}" in
+  fmt|generate|model)
+    prepare_tools
+    run_tool() {
+      docker run --rm --network none --user "$(id -u):$(id -g)" \
+        -v "$ROOT/backend:/workspace/backend" "$TOUCHVIDEO_TOOLS_IMAGE" "$@"
+    }
+    case "$1" in
+      fmt) run_tool gofmt -w . ;;
+      generate)
+        run_tool bash -ec '
+          # goctl formats the input and rewrites shared files. Work on copies.
+          mkdir /tmp/scaffold
+          cp go.mod /tmp/scaffold/
+          cp -R api /tmp/
+          goctl api go --api /tmp/api/touchvideo.api --dir /tmp/scaffold --style go_zero --home ./tpls
+
+          # Once a group has Go code, maintain both handler and logic by hand.
+          shopt -s nullglob
+          for dir in /tmp/scaffold/internal/handler/*; do
+            [[ -d "$dir" ]] || continue
+            group=${dir##*/}
+            existing=(internal/{handler,logic}/"$group"/*.go)
+            if (( ${#existing[@]} )); then
+              echo "Skipping existing API group: $group"
+              rm -rf /tmp/scaffold/internal/{handler,logic}/"$group"
+            fi
+          done
+          cp -Rv --update=none /tmp/scaffold/. .
+          echo "Update existing routes, types and service wiring by hand."
+        '
+        ;;
+      model)
+        run_tool bash -ec '
+          shopt -s nullglob
+          for dest in internal/model/*; do
+            [[ -d "$dest" ]] || continue
+            schemas=("$dest"/*.sql)
+            (( ${#schemas[@]} )) || continue
+            existing=("$dest"/*.go)
+            if (( ${#existing[@]} )); then
+              echo "Skipping existing models: $dest"
+              continue
+            fi
+            # Keep the module directory name so goctl generates the matching Go package.
+            goctl model mysql ddl --src "$dest/*.sql" --dir "/tmp/$dest" --style go_zero --home ./tpls
+            chmod 644 "/tmp/$dest"/*.go
+            cp -v --update=none "/tmp/$dest"/*.go "$dest/"
+          done
+        '
+        ;;
+    esac
+    exit 0
+    ;;
+esac
+
 if [[ ! -e "$ENV_FILE" ]]; then
   (umask 077; set -o noclobber; cat "$ROOT/.env.example" > "$ENV_FILE")
   printf '%s\n' 'Created local environment file from .env.example (development defaults).'
@@ -27,6 +94,7 @@ dc() {
 }
 
 build() {
+  prepare_tools
   dc config --quiet
   dc build api
 }
@@ -132,15 +200,5 @@ case "${1:-}" in
     '
     ;;
   test) build; run_tests ;;
-  fmt|generate)
-    build
-    if [[ "$1" == fmt ]]; then
-      dc run --rm --no-deps --user "$(id -u):$(id -g)" \
-        -v "$ROOT/backend:/workspace/backend" api gofmt -w .
-    else
-      dc run --rm --no-deps --user "$(id -u):$(id -g)" \
-        -v "$ROOT/backend:/workspace/backend" api goctl api go --api api/touchvideo.api --dir . --style go_zero --home /tmp/goctl-templates
-    fi
-    ;;
   *) printf 'Unknown command: %s\n' "${1:-}" >&2; exit 2 ;;
 esac

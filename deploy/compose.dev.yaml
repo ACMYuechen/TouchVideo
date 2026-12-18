@@ -5,6 +5,8 @@ services:
       context: .
       dockerfile: deploy/backend.Dockerfile
       target: development
+      args:
+        TOUCHVIDEO_TOOLS_IMAGE: ${TOUCHVIDEO_TOOLS_IMAGE:-tools}
     environment:
       MYSQL_ADDR: mysql:3306
       MYSQL_DATABASE: ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
