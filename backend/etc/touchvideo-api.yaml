@@ -10,6 +10,7 @@ Log:
   Level: info
   Stat: false
 MySQL:
+  AutoMigrate: true
   Addr: mysql:3306
   Database: touchvideo
   User: touchvideo

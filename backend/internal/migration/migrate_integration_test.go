@@ -9,7 +9,17 @@ import (
 
 	"github.com/ACMYuechen/TouchVideo/backend/internal/config"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/infra"
+	"gorm.io/gorm"
 )
+
+type probeTable struct {
+	db    *gorm.DB
+	model any
+}
+
+func (p probeTable) CreateTable() error {
+	return p.db.AutoMigrate(p.model)
+}
 
 type migrationProbe struct {
 	ID   uint   `gorm:"primaryKey"`
@@ -45,15 +55,14 @@ func TestAutoMigratePreservesDataAndReportsFailure(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	ctx := context.Background()
-	if err := Run(ctx, db, &migrationProbe{}); err != nil {
+	if err := migrate(probeTable{db, &migrationProbe{}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Create(&migrationProbe{ID: 1, Note: "keep this value"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := Run(ctx, db, &migrationProbeV2{}); err != nil {
+		if err := migrate(probeTable{db, &migrationProbeV2{}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -64,9 +73,9 @@ func TestAutoMigratePreservesDataAndReportsFailure(t *testing.T) {
 	if err := db.First(&row, 1).Error; err != nil || row.Note != "keep this value" {
 		t.Fatalf("existing data was not preserved: %v", err)
 	}
-	canceled, cancel := context.WithCancel(ctx)
+	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := Run(canceled, db, &migrationProbeV2{}); err == nil {
+	if err := migrate(probeTable{db.WithContext(canceled), &migrationProbeV2{}}); err == nil {
 		t.Fatal("migration failure must propagate to the caller")
 	}
 }

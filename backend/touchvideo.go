@@ -12,6 +12,7 @@ import (
 	"github.com/ACMYuechen/TouchVideo/backend/internal/config"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/handler"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/middleware"
+	"github.com/ACMYuechen/TouchVideo/backend/internal/migration"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/response"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/svc"
 
@@ -54,6 +55,11 @@ func run(path string) error {
 			logx.Errorf("close dependencies: %v", err)
 		}
 	}()
+	if c.MySQL.AutoMigrate {
+		if err := migration.Run(ctx.DB); err != nil {
+			return err
+		}
+	}
 	server.Use(middleware.RequestID)
 	handler.RegisterHandlers(server, ctx)
 

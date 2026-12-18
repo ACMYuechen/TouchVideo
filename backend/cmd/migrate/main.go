@@ -1,11 +1,9 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/ACMYuechen/TouchVideo/backend/internal/config"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/infra"
@@ -40,7 +38,5 @@ func run(path string) error {
 		return err
 	}
 	defer pool.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	return migration.Run(ctx, db, migration.Models()...)
+	return migration.Run(db)
 }

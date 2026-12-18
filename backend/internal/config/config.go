@@ -19,6 +19,7 @@ type Config struct {
 }
 
 type MySQLConfig struct {
+	AutoMigrate     bool `json:",default=false"`
 	Addr            string
 	Database        string
 	User            string

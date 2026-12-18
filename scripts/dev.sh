@@ -116,7 +116,6 @@ run_tests() (
   trap cleanup EXIT
   start_test() {
     tdc up -d --wait --wait-timeout "$WAIT_TIMEOUT" mysql redis
-    tdc run --rm --no-deps api touchvideo-migrate
     tdc up -d --no-deps --wait --wait-timeout "$WAIT_TIMEOUT" api
   }
   assert_http() {
@@ -168,10 +167,15 @@ run_tests() (
   [[ "$(sql 'SELECT value FROM foundation_smoke WHERE id = 1')" == preserved ]]
   [[ "$(redis_cli GET foundation:smoke)" == preserved ]]
 
-  if tdc run --rm --no-deps -e MYSQL_PASSWORD= api touchvideo-migrate; then
+  local migration_error
+  if migration_error=$(tdc run --rm --no-deps -e MYSQL_PASSWORD= api touchvideo-migrate 2>&1); then
     printf '%s\n' 'Missing configuration unexpectedly succeeded.' >&2
     exit 1
+  elif [[ "$migration_error" != *"MYSQL_PASSWORD is required"* ]]; then
+    printf 'Unexpected migration error: %s\n' "$migration_error" >&2
+    exit 1
   fi
+  printf '%s\n' 'Verified that migration rejects a missing MySQL password.'
   printf '%s\n' 'Integration, HTTP failure/recovery, repeat migration and volume persistence checks passed.'
 )
 
@@ -179,7 +183,6 @@ case "${1:-}" in
   up)
     build
     dc up -d --wait --wait-timeout "$WAIT_TIMEOUT" mysql redis
-    dc run --rm --no-deps api touchvideo-migrate
     dc up -d --no-deps --wait --wait-timeout "$WAIT_TIMEOUT" api
     dc ps
     printf '%s\n' 'API is ready. Published address:'
