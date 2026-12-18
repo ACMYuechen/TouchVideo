@@ -13,9 +13,9 @@ make up
 make ps
 ```
 
-首次运行会从 `.env.example` 创建本地 `.env`，之后保留已有配置。默认 API 地址为 `http://127.0.0.1:8080`；MySQL/Redis 只在 Compose 网络中开放。示例凭证仅用于开发。
+首次运行会从 `.env.example` 创建本地 `.env`。`make up` 在缺少 `AUTH_SECRET` 时自动追加一个随机密钥，保留已有配置。默认 API 地址为 `http://127.0.0.1:8080`。MySQL/Redis 只在 Compose 网络中开放。示例凭证仅用于开发。
 
-`make up` 构建包含源码和 Go 工具链的开发镜像，依次启动数据服务、等待健康检查、执行 AutoMigrate、启动 API 并等待就绪。初次构建需要下载基础镜像和 Go 依赖；后续复用 Docker 构建缓存。修改 Go 源码后再次执行 `make up`，重建应用镜像并更新容器。
+`make up` 构建开发镜像，等待 MySQL 和 Redis 健康后启动 API。API 在监听端口前按顺序迁移已注册的模型，任一迁移失败就停止启动。初次构建需要下载基础镜像和 Go 依赖，后续复用 Docker 构建缓存。修改 Go 源码后再次执行 `make up` 更新容器。
 
 依赖就绪等待有超时；构建、依赖启动、迁移或 API 就绪失败时，命令返回非零退出码并停止后续步骤。启动流程保留已有配置与数据卷。
 
@@ -34,6 +34,18 @@ curl -i -H 'X-Request-ID: local-check' http://127.0.0.1:8080/readyz
 
 响应包含 `code`、`message`、`data`、`request_id`，并返回 `X-Request-ID` 响应头。有效的传入请求标识会保留；缺失或不符合字符/长度约束时重新生成。错误响应不返回数据库连接细节。
 
+## 邮箱登录联调
+
+默认关闭外发邮件，发码会返回 HTTP 503 和 `EMAIL_SEND_FAILED`。`make test` 使用假邮箱和隔离数据服务，可以直接跑通登录流程。
+
+真实收信时，在本地 `.env` 设置 `EMAIL_MODE=smtp`、`EMAIL_FROM` 和 `EMAIL_PASSWORD`，再执行 `make up`。默认连接 QQ 邮箱的 `smtp.qq.com:465`，密码字段填邮箱开启 SMTP 后生成的授权码。密钥和授权码只保存在本机，替换 `AUTH_SECRET` 会使已发验证码和已有会话失效。
+
+1. 向 `POST /api/v1/auth/email-codes` 发送 JSON `{"email":"你的邮箱","purpose":"login"}`。收到邮件后，用同一邮箱和 6 位字符串 `code` 请求 `POST /api/v1/auth/login/code`。首次成功时自动注册。
+2. 用返回的 `data.token` 设置请求头 `Authorization: Bearer <token>`。查询 `GET /api/v1/users/me`，或带此请求头发码，正文只传 `{"purpose":"set_password"}`。用新验证码和 `new_password` 请求 `PUT /api/v1/users/me/password`。
+3. 设置或重置密码后，各设备需要重新登录。找回密码使用 `reset_password` 用途。字段和路径见 [API 定义](../../backend/api/touchvideo.api)，密码长度、验证码时效、限流和会话期限见 [Auth 配置](../../backend/etc/touchvideo-api.yaml)。
+
+本地直连时按请求来源 IP 限流。同一邮箱的不同用途共用发信冷却时间，更换用途前需等冷却结束。
+
 ## 开发命令
 
 ```bash
@@ -45,22 +57,31 @@ make migrate    # 对已就绪的 MySQL 执行 AutoMigrate
 make check      # 容器内格式检查、go vet、单元测试和编译
 make test       # 隔离环境集成、故障恢复和持久化验证
 make fmt        # 使用容器内 gofmt 格式化源码
-make generate   # 使用固定版本 goctl 从 .api 重新生成代码
+make generate   # 从 .api 初始化新接口分组
+make model      # 从 backend/internal/model/<模块>/*.sql 初始化同目录下的模型
 ```
 
 具体命令行为以根目录 [Makefile](../../Makefile) 和 [开发脚本](../../scripts/dev.sh) 为准；后端 CI 复用这些入口。
 
-`make check` 和 `make test` 都会先构建当前源码。测试命令创建 `touchvideo-test-*` 独立 Compose 项目、数据库和数据卷，API 使用随机本机端口；结束时只清理该测试项目。开发环境的数据卷不参与测试清理。集成测试通过 `integration` 构建标签启用，并要求测试环境标记；直接运行普通 `go test ./...` 只运行单元测试。
+`make check` 和 `make test` 都会先构建当前源码。`make test` 创建 `touchvideo-test-*` 独立 Compose 项目、数据库和数据卷，API 使用随机本机端口。结束时只清理该测试项目，保留开发数据卷。集成测试通过 `integration` 构建标签启用，并要求测试环境标记。宿主机已安装 Go 时，可从仓库根目录运行 `go -C backend test ./...` 执行单元测试。
 
-`make fmt` 和 `make generate` 临时挂载当前仓库的 `backend/`，以宿主机用户身份写入源码。API 定义位于 `backend/api/touchvideo.api`；生成器管理的文件带有 `DO NOT EDIT` 标记。业务逻辑、配置和依赖组装修改各自可编辑文件，生成后检查差异并运行 `make check`。
+`make fmt`、`make generate` 和 `make model` 共用容器工具链，以宿主机用户身份写入 `backend/`。首次构建后可离线运行，无需启动数据服务。
 
-Go 服务入口为 `backend/touchvideo.go`，迁移入口为 `backend/cmd/migrate/main.go`；两者共用配置与连接代码。模型注册表为空时，迁移日志明确显示跳过；集成测试使用专用模型验证建表、增加字段、重复执行和数据保留。
+[API 模板](../../backend/tpls/api/) 和 [模型模板](../../backend/tpls/model/) 只用于首次初始化。两个生成命令都跳过已有模块，保留同名文件。后续手动扩展代码，避免直接在源码目录运行 goctl 覆盖手写逻辑。
+
+## 新增或修改模型
+
+1. 在 `backend/internal/model/<模块>/` 编写 MySQL 表定义，参见 [users.sql](../../backend/internal/model/account/users.sql)。执行 `make model` 在同目录生成 Go 模型，包名与模块目录名一致。已有 Go 文件的目录会被跳过，后续新增表和字段时手动维护 SQL 和 Go 代码。
+2. 核对可空字段类型、GORM 标签和索引。SQL 的 `COMMENT` 只生成注释，AutoMigrate 以 Go 模型为准。自定义查询写在 `*_model.go`，参见 [users_model.go](../../backend/internal/model/account/users_model.go)。
+3. 在 [migration.Run](../../backend/internal/migration/migrate.go) 注册模型构造函数，在 [ServiceContext](../../backend/internal/svc/service_context.go) 组装模型和依赖。执行 `make up` 验证。开发配置默认开启 `MySQL.AutoMigrate`，关闭后可用 `make migrate` 单独迁移。改名、删除和数据转换需要单独设计。
 
 ## 开始修改代码
 
+账号接口的业务流程放在 [logic/account](../../backend/internal/logic/account/)。handler 将请求上下文和 `svcCtx.Account` 传入对应的 logic。共享逻辑写在 [common_logic.go](../../backend/internal/logic/account/common_logic.go)。`CommonLogic` 由所有请求共用，当前用户和请求 ID 只放在请求上下文中。
+
 1. 先运行 `make up`，确认 `/readyz` 返回 200，再沿 [工程基础](../delivery/modules/foundation.md#代码从哪里读) 中的请求链路阅读代码。
-2. 接口变化先修改 [API 定义](../../backend/api/touchvideo.api)，执行 `make generate` 并检查差异；手写逻辑放在可编辑文件中。后续业务能力按需放入 `backend/internal/modules/<模块名>/`，由 logic 调用。
-3. 新增业务模型时，在 [Models](../../backend/internal/migration/migrate.go) 中注册，由独立迁移入口执行 AutoMigrate；改名、删除和数据转换需单独设计，不能视为自动完成。
+2. 修改 [API 定义](../../backend/api/touchvideo.api)。新分组执行 `make generate`，已有分组手动扩展。新 handler 使用 `httpx.Parse` 解析请求，业务校验按需补充。手动同步[路由](../../backend/internal/handler/routes.go)、[请求响应类型](../../backend/internal/types/types.go)和[服务依赖](../../backend/internal/svc/service_context.go)。
+3. 表结构变化时按 [新增或修改模型](#新增或修改模型) 更新定义和模型。
 4. 修改后执行 `make fmt`、`make check`；涉及数据库、Redis 或启动流程时再运行 `make test`。重新执行 `make up` 验证接口行为，并更新实际受影响的文档。
 
 ## 后端 CI

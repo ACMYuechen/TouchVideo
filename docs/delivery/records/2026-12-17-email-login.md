@@ -1,6 +1,6 @@
 # 邮箱登录开发说明
 
-创建日期：2026-12-17。状态：待开发。关联需求：[R-01 账号登录](../../product/mvp.md#账号登录规则)。
+创建日期：2026-12-17。状态：后端已实现，待真实收信验收。关联需求：[R-01 账号登录](../../product/mvp.md#账号登录规则)。
 
 ## 本步目标与范围
 
@@ -8,16 +8,14 @@
 
 本步包含验证码发送、密码设置与找回、获取当前用户和退出登录。交付后端能力，Android 登录页面在后续步骤接入。
 
-按单人每天约 6 小时有效开发，暂估 7～10 个工作日，含修复缓冲；外部发信配置等待与 Android 开发另计。
-
 ## 概括方案
 
-- 复用 Go/go-zero 骨架，账号逻辑放入 `backend/internal/modules/account/`，接口沿用现有 handler、logic 与统一响应结构。
+- 复用 Go/go-zero 骨架，接口沿用现有 handler、logic 与统一响应结构。当前代码入口见 [工程基础](../modules/foundation.md#代码从哪里读)。
 - MySQL 保存账号、唯一邮箱及可选密码哈希，复用 GORM AutoMigrate；新账号不生成默认密码，密码使用 Argon2id 保存。
 - Redis 管理验证码、发送与验证频控及会话。验证码按邮箱和用途隔离，短时有效、一次性消费；采用随机 Token 与服务端会话，通过账号版本撤销密码变更前的登录态。
 - 邮件先接 QQ SMTP，并保留可替换的发送接口；真实发信凭证通过本地环境或部署配置注入，测试使用假邮件适配器。
 
-完整业务行为见需求文档。接口字段、模型和配置随实现写入代码；验证码时效、频控、密码强度与会话期限在实现前明确到相应配置。
+接口字段见 [API 定义](../../../backend/api/touchvideo.api)，账号策略见 [Auth 配置](../../../backend/etc/touchvideo-api.yaml)。
 
 ## 执行顺序
 
@@ -36,4 +34,8 @@
 
 ## 完成记录
 
-完成后补充实际日期、交付结果、验证情况与提交或证据。
+2026-12-17 完成后端 7 个接口。`make check` 和 `make test` 通过。[账号集成测试](../../../backend/internal/handler/account/account_integration_test.go) 覆盖双通道登录、8 路并发消费同一验证码、密码变更、会话撤销及依赖故障。本地 TLS 测试覆盖 SMTP 接收和拒收，另验证发信失败时响应和日志未包含请求正文与认证头的测试标记。
+
+2026-12-18 为简化调用链，移除独立的账号 service 层。业务流程归入 [logic/account](../../../backend/internal/logic/account/)，数据访问归入 [model/account](../../../backend/internal/model/account/)，登录接口保持不变。
+
+真实 QQ 邮箱收信待按 [邮箱登录联调](../../engineering/local-development.md#邮箱登录联调) 单独验收。
