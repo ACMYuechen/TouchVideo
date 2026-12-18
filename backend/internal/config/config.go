@@ -15,6 +15,8 @@ type Config struct {
 	rest.RestConf
 	MySQL            MySQLConfig
 	Redis            RedisConfig
+	Auth             AuthConfig
+	Mail             MailConfig
 	ReadinessTimeout time.Duration `json:",default=2s"`
 }
 
@@ -47,11 +49,15 @@ func Load(path string) (Config, error) {
 		"MYSQL_ADDR": &c.MySQL.Addr, "MYSQL_DATABASE": &c.MySQL.Database,
 		"MYSQL_USER": &c.MySQL.User, "MYSQL_PASSWORD": &c.MySQL.Password,
 		"REDIS_ADDR": &c.Redis.Addr, "REDIS_PASSWORD": &c.Redis.Password,
+		"AUTH_SECRET": &c.Auth.Secret, "EMAIL_MODE": &c.Mail.Mode,
+		"EMAIL_SMTP_ADDR": &c.Mail.Addr, "EMAIL_FROM": &c.Mail.From, "EMAIL_PASSWORD": &c.Mail.Password,
 	} {
 		if value, ok := os.LookupEnv(name); ok {
 			*target = value
 		}
 	}
+	// The default HTTP logger can dump headers and bodies on 5xx responses.
+	c.Middlewares.Log = false
 	return c, c.validate()
 }
 

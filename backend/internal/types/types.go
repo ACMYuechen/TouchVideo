@@ -3,6 +3,29 @@
 
 package types
 
+type CodeLoginRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
+}
+
+type CurrentUser struct {
+	ID          string `json:"id"`
+	Email       string `json:"email"`
+	HasPassword bool   `json:"has_password"`
+}
+
+type EmailCodeRequest struct {
+	Purpose string `json:"purpose"`        // login, set_password or reset_password
+	Email   string `json:"email,optional"` // omit for set_password, use the authenticated mailbox
+}
+
+type EmptyResponse struct {
+	Code      string      `json:"code"`
+	Message   string      `json:"message"`
+	Data      interface{} `json:"data"`
+	RequestID string      `json:"request_id"`
+}
+
 type HealthData struct {
 	Status string `json:"status"`
 }
@@ -12,4 +35,40 @@ type HealthResponse struct {
 	Message   string     `json:"message"`
 	Data      HealthData `json:"data"`
 	RequestID string     `json:"request_id"`
+}
+
+type LoginData struct {
+	Token     string      `json:"token"`
+	ExpiresAt int64       `json:"expires_at"` // Unix seconds
+	User      CurrentUser `json:"user"`
+}
+
+type LoginResponse struct {
+	Code      string    `json:"code"`
+	Message   string    `json:"message"`
+	Data      LoginData `json:"data"`
+	RequestID string    `json:"request_id"`
+}
+
+type PasswordLoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type ResetPasswordRequest struct {
+	Email       string `json:"email"`
+	Code        string `json:"code"`
+	NewPassword string `json:"new_password"`
+}
+
+type SetPasswordRequest struct {
+	Code        string `json:"code"`
+	NewPassword string `json:"new_password"`
+}
+
+type UserResponse struct {
+	Code      string      `json:"code"`
+	Message   string      `json:"message"`
+	Data      CurrentUser `json:"data"`
+	RequestID string      `json:"request_id"`
 }

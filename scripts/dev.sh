@@ -88,6 +88,20 @@ if [[ ! -e "$ENV_FILE" ]]; then
   printf '%s\n' 'Created local environment file from .env.example (development defaults).'
 fi
 
+new_auth_secret() {
+  head -c 32 /dev/urandom | base64
+}
+
+if [[ "${1:-}" == up && -z "${AUTH_SECRET:-}" ]] && ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?AUTH_SECRET[[:space:]]*=' "$ENV_FILE"; then
+  secret=$(new_auth_secret)
+  printf '\nAUTH_SECRET=%s\n' "$secret" >> "$ENV_FILE"
+  unset secret
+fi
+if [[ "${1:-}" == test || "${1:-}" == check ]]; then
+  AUTH_SECRET=$(new_auth_secret)
+  export AUTH_SECRET EMAIL_MODE=disabled EMAIL_FROM= EMAIL_PASSWORD=
+fi
+
 dc() {
   docker compose --project-directory "$ROOT" --env-file "$ENV_FILE" \
     -f "$ROOT/deploy/compose.dev.yaml" "$@"
@@ -137,7 +151,11 @@ run_tests() (
   start_test
   tdc run --rm --no-deps -e TOUCHVIDEO_TEST_ENV=1 -e TOUCHVIDEO_API_URL=http://api:8080 \
     api go test -tags integration -count=1 ./...
+  local users_before
+  users_before=$(sql 'SELECT COUNT(*) FROM users')
+  [[ "$users_before" -gt 0 ]]
   tdc run --rm --no-deps api touchvideo-migrate
+  [[ "$(sql 'SELECT COUNT(*) FROM users')" == "$users_before" ]]
 
   sql 'CREATE TABLE foundation_smoke (id INT PRIMARY KEY, value VARCHAR(32) NOT NULL) ENGINE=InnoDB; INSERT INTO foundation_smoke VALUES (1, "preserved");'
   redis_cli SET foundation:smoke preserved
@@ -164,6 +182,7 @@ run_tests() (
   # Recreate containers and network while keeping this test project's volumes.
   tdc down
   start_test
+  [[ "$(sql 'SELECT COUNT(*) FROM users')" == "$users_before" ]]
   [[ "$(sql 'SELECT value FROM foundation_smoke WHERE id = 1')" == preserved ]]
   [[ "$(redis_cli GET foundation:smoke)" == preserved ]]
 

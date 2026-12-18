@@ -1,0 +1,110 @@
+package account
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"strconv"
+	"time"
+
+	"github.com/ACMYuechen/TouchVideo/backend/internal/config"
+	"github.com/ACMYuechen/TouchVideo/backend/internal/middleware"
+	accountmodel "github.com/ACMYuechen/TouchVideo/backend/internal/model/account"
+	"github.com/ACMYuechen/TouchVideo/backend/internal/types"
+
+	"github.com/redis/go-redis/v9"
+)
+
+type Sender interface {
+	SendCode(ctx context.Context, email, purpose, code string, ttl time.Duration) error
+}
+
+// CommonLogic is shared by account handlers. Request state belongs to the individual logic.
+type CommonLogic struct {
+	users     accountmodel.UsersModel
+	cache     *redis.Client
+	sender    Sender
+	policy    config.AuthConfig
+	key       []byte
+	hashSlots chan struct{}
+}
+
+func NewCommonLogic(users accountmodel.UsersModel, cache *redis.Client, sender Sender, c config.Config) (*CommonLogic, error) {
+	if err := c.ValidateAccount(); err != nil {
+		return nil, err
+	}
+	key, _ := base64.StdEncoding.DecodeString(c.Auth.Secret)
+	return &CommonLogic{
+		users:     users,
+		cache:     cache,
+		sender:    sender,
+		policy:    c.Auth,
+		key:       key,
+		hashSlots: make(chan struct{}, c.Auth.HashConcurrency),
+	}, nil
+}
+
+// Both login methods issue a session for the exact account version they verified.
+func (l *CommonLogic) finishLogin(ctx context.Context, user accountmodel.Users) (*types.LoginResponse, error) {
+	if user.Status != "active" {
+		return nil, accountmodel.ErrDisabled
+	}
+	raw := make([]byte, 32)
+	rand.Read(raw)
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	key, err := l.sessionKey(token)
+	if err != nil {
+		return nil, err
+	}
+	expiry := time.Now().Add(l.policy.SessionTTL).Unix()
+	data, err := json.Marshal(session{ID: user.ID, Version: user.AuthVersion, ExpiresAt: expiry})
+	if err != nil {
+		return nil, accountmodel.ErrDependency
+	}
+	if err := l.cache.Set(ctx, key, data, l.policy.SessionTTL).Err(); err != nil {
+		return nil, accountmodel.ErrDependency
+	}
+	return &types.LoginResponse{
+		Code: "OK", Message: "ok", RequestID: middleware.RequestIDFrom(ctx),
+		Data: types.LoginData{User: currentUser(user), Token: token, ExpiresAt: expiry},
+	}, nil
+}
+
+func (l *CommonLogic) changePassword(ctx context.Context, user accountmodel.Users, purpose, code, password, ip string) error {
+	if err := l.checkPassword(password); err != nil {
+		return err
+	}
+	if err := l.consume(ctx, user.Email, purpose, code, ip); err != nil {
+		return err
+	}
+	if user.ID == 0 {
+		return accountmodel.ErrCode
+	}
+	if user.Status != "active" {
+		return accountmodel.ErrDisabled
+	}
+	hash, err := l.hashPassword(ctx, password)
+	if err != nil {
+		return err
+	}
+	updated, err := l.users.UpdatePassword(ctx, user.ID, user.AuthVersion, hash)
+	if err != nil {
+		return accountmodel.ErrDependency
+	}
+	if !updated {
+		return accountmodel.ErrChanged
+	}
+	return nil
+}
+
+func currentUser(user accountmodel.Users) types.CurrentUser {
+	return types.CurrentUser{ID: strconv.FormatUint(user.ID, 10), Email: user.Email, HasPassword: user.PasswordHash != nil}
+}
+
+func emptyResponse(ctx context.Context, err error) (*types.EmptyResponse, error) {
+	if err != nil {
+		return nil, err
+	}
+	return &types.EmptyResponse{Code: "OK", Message: "ok", RequestID: middleware.RequestIDFrom(ctx)}, nil
+}

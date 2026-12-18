@@ -3,6 +3,8 @@ Host: 0.0.0.0
 Port: 8080
 Mode: dev
 Timeout: 5000
+Middlewares:
+  Log: false
 Log:
   ServiceName: touchvideo-api
   Mode: console
@@ -23,3 +25,20 @@ Redis:
   DB: 0
   Timeout: 2s
 ReadinessTimeout: 2s
+Auth:
+  CodeTTL: 5m
+  CodeAttempts: 5
+  SendCooldown: 60s
+  SendsPerEmailHour: 10
+  SendsPerIP10Min: 30
+  SendsPerHour: 100
+  AttemptsPerEmail10Min: 10
+  AttemptsPerIP10Min: 100
+  SessionTTL: 168h
+  MinPasswordLength: 15
+  MaxPasswordLength: 128
+  HashConcurrency: 4
+Mail:
+  Mode: disabled
+  Addr: smtp.qq.com:465
+  Timeout: 5s

@@ -2,7 +2,7 @@ syntax = "v1"
 
 info (
 	title:   "TouchVideo API"
-	desc:    "Local foundation: process health and dependency readiness"
+	desc:    "Health checks and email authentication"
 	version: "v1"
 )
 
@@ -26,5 +26,94 @@ service touchvideo-api {
 
 	@handler Readyz
 	get /readyz returns (HealthResponse)
+}
+
+type (
+	EmailCodeRequest {
+		Purpose string `json:"purpose"` // login, set_password or reset_password
+		Email   string `json:"email,optional"` // omit for set_password, use the authenticated mailbox
+	}
+	CodeLoginRequest {
+		Email string `json:"email"`
+		Code  string `json:"code"`
+	}
+	PasswordLoginRequest {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	SetPasswordRequest {
+		Code        string `json:"code"`
+		NewPassword string `json:"new_password"`
+	}
+	ResetPasswordRequest {
+		Email       string `json:"email"`
+		Code        string `json:"code"`
+		NewPassword string `json:"new_password"`
+	}
+	CurrentUser {
+		ID          string `json:"id"`
+		Email       string `json:"email"`
+		HasPassword bool   `json:"has_password"`
+	}
+	LoginData {
+		Token     string      `json:"token"`
+		ExpiresAt int64       `json:"expires_at"` // Unix seconds
+		User      CurrentUser `json:"user"`
+	}
+	LoginResponse {
+		Code      string    `json:"code"`
+		Message   string    `json:"message"`
+		Data      LoginData `json:"data"`
+		RequestID string    `json:"request_id"`
+	}
+	UserResponse {
+		Code      string      `json:"code"`
+		Message   string      `json:"message"`
+		Data      CurrentUser `json:"data"`
+		RequestID string      `json:"request_id"`
+	}
+	EmptyResponse {
+		Code      string      `json:"code"`
+		Message   string      `json:"message"`
+		Data      interface{} `json:"data"`
+		RequestID string      `json:"request_id"`
+	}
+)
+
+@server (
+	group:   account
+	prefix:  /api/v1/auth
+	timeout: 10s
+)
+service touchvideo-api {
+	// Authorization: Bearer <token> required for set_password.
+	@handler SendEmailCode
+	post /email-codes (EmailCodeRequest) returns (EmptyResponse)
+
+	@handler LoginByCode
+	post /login/code (CodeLoginRequest) returns (LoginResponse)
+
+	@handler LoginByPassword
+	post /login/password (PasswordLoginRequest) returns (LoginResponse)
+
+	@handler ResetPassword
+	post /password/reset (ResetPasswordRequest) returns (EmptyResponse)
+
+	// Revoke the supplied Bearer token, including on repeated logout.
+	@handler Logout
+	post /logout returns (EmptyResponse)
+}
+
+@server (
+	group:      account
+	prefix:     /api/v1/users
+	middleware: Session
+)
+service touchvideo-api {
+	@handler Me
+	get /me returns (UserResponse)
+
+	@handler SetPassword
+	put /me/password (SetPasswordRequest) returns (EmptyResponse)
 }
 

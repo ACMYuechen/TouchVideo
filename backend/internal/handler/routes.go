@@ -5,7 +5,9 @@ package handler
 
 import (
 	"net/http"
+	"time"
 
+	account "github.com/ACMYuechen/TouchVideo/backend/internal/handler/account"
 	health "github.com/ACMYuechen/TouchVideo/backend/internal/handler/health"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/svc"
 
@@ -13,6 +15,57 @@ import (
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
+	server.AddRoutes(
+		[]rest.Route{
+			{
+				Method:  http.MethodPost,
+				Path:    "/email-codes",
+				Handler: account.SendEmailCodeHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/login/code",
+				Handler: account.LoginByCodeHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/login/password",
+				Handler: account.LoginByPasswordHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/logout",
+				Handler: account.LogoutHandler(serverCtx),
+			},
+			{
+				Method:  http.MethodPost,
+				Path:    "/password/reset",
+				Handler: account.ResetPasswordHandler(serverCtx),
+			},
+		},
+		rest.WithPrefix("/api/v1/auth"),
+		rest.WithTimeout(10000*time.Millisecond),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Session},
+			[]rest.Route{
+				{
+					Method:  http.MethodGet,
+					Path:    "/me",
+					Handler: account.MeHandler(serverCtx),
+				},
+				{
+					Method:  http.MethodPut,
+					Path:    "/me/password",
+					Handler: account.SetPasswordHandler(serverCtx),
+				},
+			}...,
+		),
+		rest.WithPrefix("/api/v1/users"),
+	)
+
 	server.AddRoutes(
 		[]rest.Route{
 			{
