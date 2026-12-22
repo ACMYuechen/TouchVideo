@@ -24,6 +24,12 @@ class AccountViewModelTest {
     private var failure: Exception? = null
     private val sent = mutableListOf<SendCode>()
     private val login = CompletableDeferred<Login>()
+    private val lake = School("demo-lake", "青湖大学")
+    private val bay = School("demo-bay", "云湾学院")
+    private var currentUser = user
+    private var options = listOf(lake, bay)
+    private val saves = mutableListOf<String>()
+    private val saveResponse = CompletableDeferred<User>()
 
     private val api = object : AccountApi {
         override suspend fun sendCode(body: SendCode, bearer: String?): Response<Envelope<Unit>> {
@@ -34,7 +40,16 @@ class AccountViewModelTest {
 
         override suspend fun me(bearer: String): Response<Envelope<User>> {
             failure?.let { throw it }
-            return ok(user)
+            return ok(currentUser)
+        }
+
+        override suspend fun schools(bearer: String) = ok(options)
+
+        override suspend fun selectSchool(body: SchoolChoice, bearer: String): Response<Envelope<User>> {
+            saves += body.schoolId
+            failure?.let { throw it }
+            currentUser = saveResponse.await()
+            return ok(currentUser)
         }
 
         override suspend fun loginByCode(body: CodeLogin): Response<Envelope<Login>> {
@@ -64,6 +79,93 @@ class AccountViewModelTest {
     fun teardown() = Dispatchers.resetMain()
 
     private fun model() = AccountViewModel(AccountRepository(api, store)) { dispatcher.scheduler.currentTime }
+
+    @Test
+    fun selectionIsOptionalAndOnlyConfirmedOnceThenRestored() = runTest(dispatcher) {
+        store.token = "saved"
+        val vm = model()
+        vm.navigate(Page.SCHOOL)
+        vm.chooseSchool(lake.id)
+        vm.navigate(Page.ACCOUNT)
+        assertNull(vm.state.value.selectedSchool)
+        assertTrue(saves.isEmpty())
+        vm.navigate(Page.SCHOOL)
+        vm.chooseSchool("unknown")
+        vm.confirmSchool()
+        assertTrue(saves.isEmpty())
+        vm.chooseSchool(bay.id)
+        vm.confirmSchool()
+        vm.confirmSchool()
+        vm.chooseSchool(lake.id)
+        assertEquals(listOf(bay.id), saves)
+        assertNull(vm.state.value.user?.school)
+        saveResponse.complete(user.copy(school = bay))
+        runCurrent()
+        assertEquals(Page.ACCOUNT, vm.state.value.page)
+        assertEquals(bay, model().state.value.user?.school)
+        vm.navigate(Page.SCHOOL)
+        assertNull(vm.state.value.schools)
+        vm.navigate(Page.ACCOUNT)
+        vm.logout()
+        assertNull(vm.state.value.user)
+        assertNull(vm.state.value.selectedSchool)
+    }
+
+    @Test
+    fun unavailableSchoolEmptyListAndFailedSaveCanRecover() = runTest(dispatcher) {
+        store.token = "saved"
+        currentUser = user.copy(schoolUnavailable = true)
+        options = emptyList()
+        val vm = model()
+        vm.navigate(Page.SCHOOL)
+        assertTrue(vm.state.value.schools!!.isEmpty())
+        assertTrue(vm.state.value.user!!.schoolUnavailable)
+        options = listOf(bay)
+        vm.loadSchools()
+        vm.chooseSchool(bay.id)
+        failure = IOException()
+        vm.confirmSchool()
+        assertNotNull(vm.state.value.error)
+        assertNull(vm.state.value.user?.school)
+        assertEquals(bay, vm.state.value.selectedSchool)
+        failure = AccountError("SCHOOL_UNAVAILABLE")
+        vm.confirmSchool()
+        assertNull(vm.state.value.selectedSchool)
+        assertNull(vm.state.value.schools)
+        assertEquals("saved", store.token)
+        failure = null
+        options = listOf(lake)
+        vm.loadSchools()
+        vm.chooseSchool(lake.id)
+        saveResponse.complete(user.copy(school = lake))
+        vm.confirmSchool()
+        assertEquals(lake, vm.state.value.user?.school)
+        assertFalse(vm.state.value.user!!.schoolUnavailable)
+    }
+
+    @Test
+    fun concurrentChoiceIsRefreshedAndSessionExpiryClearsSelection() = runTest(dispatcher) {
+        store.token = "saved"
+        val vm = model()
+        vm.navigate(Page.SCHOOL)
+        vm.chooseSchool(lake.id)
+        failure = AccountError("SCHOOL_LOCKED")
+        vm.confirmSchool()
+        assertNull(vm.state.value.selectedSchool)
+        failure = null
+        currentUser = user.copy(school = bay)
+        vm.loadSchools()
+        assertEquals(bay, vm.state.value.user?.school)
+        currentUser = user.copy(schoolUnavailable = true)
+        vm.loadSchools()
+        vm.chooseSchool(lake.id)
+        failure = AccountError("UNAUTHENTICATED")
+        vm.confirmSchool()
+        assertEquals(Page.CODE, vm.state.value.page)
+        assertNull(vm.state.value.schools)
+        assertNull(vm.state.value.user)
+        assertNull(store.token)
+    }
 
     @Test
     fun codeLoginPreventsDoubleSubmitAndPasswordUpdateRequiresNewLogin() = runTest(dispatcher) {

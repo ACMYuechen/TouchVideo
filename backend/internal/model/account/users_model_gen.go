@@ -31,6 +31,7 @@ type (
 		Email           string    `json:"email" gorm:"column:email;type:varchar(254) CHARACTER SET ascii COLLATE ascii_bin;not null;uniqueIndex:ux_users_email"`
 		EmailVerifiedAt time.Time `json:"email_verified_at" gorm:"column:email_verified_at;not null"`
 		PasswordHash    *string   `json:"-" gorm:"column:password_hash;size:255"`
+		SchoolID        *string   `json:"school_id" gorm:"column:school_id;type:varchar(32) CHARACTER SET ascii COLLATE ascii_bin"`
 		Status          string    `json:"status" gorm:"column:status;size:16;not null;default:active"`
 		AuthVersion     uint64    `json:"-" gorm:"column:auth_version;not null;default:1"`
 		CreatedAt       time.Time `json:"created_at" gorm:"column:created_at"`

@@ -47,6 +47,33 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun schoolsUseTheSessionAndOnlySendTheChosenId() = runBlocking {
+        store.token = "session-1"
+        val school = """{"id":"demo-lake","name":"青湖大学"}"""
+        val selected = user.dropLast(1) + ""","school":$school,"school_unavailable":false}"""
+        respond("[$school]")
+        val option = repo.schools().single()
+        assertEquals(School("demo-lake", "青湖大学"), option)
+        expect("GET", "schools", authenticated = true)
+        respond(selected)
+        assertEquals(option, repo.selectSchool(option.id).school)
+        expect("PUT", "users/me/school", """{"school_id":"demo-lake"}""", true)
+        respond(selected)
+        assertEquals(option, repo.restore()?.school)
+        expect("GET", "users/me", authenticated = true)
+    }
+
+    @Test
+    fun invalidSchoolAndMismatchedSaveCannotBeReportedAsSuccess() {
+        store.token = "session-1"
+        respond("""[{"id":"x"}]""")
+        assertThrows(AccountError::class.java) { runBlocking { repo.schools() } }
+        respond(user)
+        assertThrows(AccountError::class.java) { runBlocking { repo.selectSchool("x") } }
+        assertEquals("session-1", store.token)
+    }
+
+    @Test
     fun loginSetPasswordRestoreLogoutAndReset() = runBlocking {
         respond()
         repo.sendCode("A@example.org", "login")

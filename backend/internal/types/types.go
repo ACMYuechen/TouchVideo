@@ -9,9 +9,11 @@ type CodeLoginRequest struct {
 }
 
 type CurrentUser struct {
-	ID          string `json:"id"`
-	Email       string `json:"email"`
-	HasPassword bool   `json:"has_password"`
+	ID                string  `json:"id"`
+	Email             string  `json:"email"`
+	HasPassword       bool    `json:"has_password"`
+	School            *School `json:"school"`
+	SchoolUnavailable bool    `json:"school_unavailable"`
 }
 
 type EmailCodeRequest struct {
@@ -59,6 +61,22 @@ type ResetPasswordRequest struct {
 	Email       string `json:"email"`
 	Code        string `json:"code"`
 	NewPassword string `json:"new_password"`
+}
+
+type School struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type SchoolsResponse struct {
+	Code      string   `json:"code"`
+	Message   string   `json:"message"`
+	Data      []School `json:"data"`
+	RequestID string   `json:"request_id"`
+}
+
+type SelectSchoolRequest struct {
+	SchoolID string `json:"school_id"`
 }
 
 type SetPasswordRequest struct {

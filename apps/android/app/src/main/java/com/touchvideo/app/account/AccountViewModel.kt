@@ -13,15 +13,17 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 internal enum class Page(val purpose: String? = null) {
-    RESTORE, CODE("login"), PASSWORD, ACCOUNT, SET("set_password"), RESET("reset_password")
+    RESTORE, CODE("login"), PASSWORD, ACCOUNT, SCHOOL, SET("set_password"), RESET("reset_password")
 }
 
-internal enum class Operation { SEND, SUBMIT, RESTORE, LOGOUT }
+internal enum class Operation { SEND, SUBMIT, RESTORE, LOGOUT, LOAD_SCHOOLS, SAVE_SCHOOL }
 
 internal data class AccountState(
     val page: Page = Page.RESTORE,
     val email: String = "",
     val user: User? = null,
+    val schools: List<School>? = null,
+    val selectedSchool: School? = null,
     val pending: Operation? = null,
     val cooldown: Int = 0,
     val error: String? = null,
@@ -62,10 +64,43 @@ internal class AccountViewModel(
 
     fun navigate(page: Page) {
         if (ui.pending != null) return
+        if (page == Page.SCHOOL) {
+            loadSchools()
+            return
+        }
         if (page == Page.SET || page == Page.ACCOUNT) {
             if (ui.user == null) return
         } else if (ui.user != null || page == Page.RESTORE) return
-        ui = ui.copy(page = page, error = null, notice = null)
+        ui = ui.copy(page = page, error = null, notice = null, schools = null, selectedSchool = null)
+    }
+
+    fun loadSchools() {
+        val account = ui.user ?: return
+        if (ui.pending != null || (ui.page != Page.ACCOUNT && ui.page != Page.SCHOOL)) return
+        ui = ui.copy(page = Page.SCHOOL, schools = null, selectedSchool = null)
+        request(Operation.LOAD_SCHOOLS) {
+            // Another device may have selected a school or the original school may have closed.
+            val current = repository.restore() ?: throw AccountError("UNAUTHENTICATED")
+            if (current.id != account.id) throw AccountError("AUTH_STATE_CHANGED")
+            ui = ui.copy(user = current)
+            if (current.school == null) ui = ui.copy(schools = repository.schools())
+        }
+    }
+
+    fun chooseSchool(id: String) {
+        if (ui.page != Page.SCHOOL || ui.pending != null) return
+        val option = ui.schools?.find { it.id == id } ?: return
+        ui = ui.copy(selectedSchool = option, error = null)
+    }
+
+    fun confirmSchool() {
+        val option = ui.selectedSchool ?: return
+        if (ui.page != Page.SCHOOL || ui.user?.school != null) return
+        request(Operation.SAVE_SCHOOL) {
+            val updated = repository.selectSchool(option.id)
+            if (updated.id != ui.user?.id) throw AccountError("AUTH_STATE_CHANGED")
+            showAccount(updated)
+        }
     }
 
     fun sendCode() {
@@ -185,6 +220,9 @@ internal class AccountViewModel(
                         invalid("无法清除本地会话，请重试")
                     }
                 } else {
+                    if (e.code == "SCHOOL_UNAVAILABLE" || e.code == "SCHOOL_LOCKED") {
+                        ui = ui.copy(schools = null, selectedSchool = null)
+                    }
                     invalid(errorMessage(e.code))
                 }
             } catch (_: IOException) {
@@ -203,6 +241,8 @@ internal class AccountViewModel(
 
     private fun errorMessage(code: String): String = when (code) {
         "INVALID_ARGUMENT" -> "输入格式有误，请检查后重试"
+        "SCHOOL_UNAVAILABLE" -> "该学校已停用，请刷新后重新选择"
+        "SCHOOL_LOCKED" -> "该账号已有学校，请刷新查看"
         "CODE_INVALID" -> "验证码无效或已过期，请重新获取"
         "PASSWORD_POLICY" -> "密码过于简单或长度不符合要求"
         "AUTH_FAILED" -> "邮箱或密码错误，请检查后重试"

@@ -13,6 +13,20 @@ internal class AccountRepository(private val api: AccountApi, private val sessio
         return api.me("Bearer $token").checked().validUser()
     }
 
+    suspend fun schools(): List<School> {
+        val schools = api.schools(authorization()).checked() ?: throw AccountError("INVALID_RESPONSE")
+        if (schools.any { !it.isValid() } || schools.distinctBy { it.id }.size != schools.size) {
+            throw AccountError("INVALID_RESPONSE")
+        }
+        return schools
+    }
+
+    suspend fun selectSchool(schoolId: String): User {
+        val user = api.selectSchool(SchoolChoice(schoolId), authorization()).checked().validUser()
+        if (user.school?.id != schoolId) throw AccountError("INVALID_RESPONSE")
+        return user
+    }
+
     suspend fun sendCode(email: String, purpose: String) {
         // The server resolves the bound mailbox from the session for set_password.
         val authenticated = purpose == "set_password"
@@ -50,8 +64,12 @@ internal class AccountRepository(private val api: AccountApi, private val sessio
 
     suspend fun clearSession() = sessions.clear()
 
+    private fun School?.isValid() = this != null && !id.isNullOrBlank() && !name.isNullOrBlank()
+
     private fun User?.validUser(): User {
-        if (this == null || id.isNullOrBlank() || email.isNullOrBlank()) {
+        if (this == null || id.isNullOrBlank() || email.isNullOrBlank() ||
+            (school != null && (schoolUnavailable || !school.isValid()))
+        ) {
             throw AccountError("INVALID_RESPONSE")
         }
         return this

@@ -25,6 +25,14 @@ Redis:
   DB: 0
   Timeout: 2s
 ReadinessTimeout: 2s
+# Local fixtures. Keep IDs stable when renaming or disabling schools.
+Schools:
+  - ID: demo-lake
+    Name: 青湖大学（测试）
+    Enabled: true
+  - ID: demo-bay
+    Name: 云湾学院（测试）
+    Enabled: true
 Auth:
   CodeTTL: 5m
   CodeAttempts: 5

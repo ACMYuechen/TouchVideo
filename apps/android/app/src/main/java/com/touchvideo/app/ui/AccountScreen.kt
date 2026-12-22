@@ -43,9 +43,9 @@ import com.touchvideo.app.account.Operation
 import com.touchvideo.app.account.Page
 
 internal val Ink = Color(0xFF211E38)
-private val Purple = Color(0xFF6145D7)
-private val Muted = Color(0xFF6A6981)
-private val Soft = Color(0xFFF6F5FC)
+internal val Purple = Color(0xFF6145D7)
+internal val Muted = Color(0xFF6A6981)
+internal val Soft = Color(0xFFF6F5FC)
 private val Palette = lightColorScheme(primary = Purple, onSurface = Ink, background = Color.White)
 
 @Composable
@@ -53,8 +53,8 @@ internal fun AccountScreen(model: AccountViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val page = state.page
     val editing = page == Page.RESET || page == Page.SET
-    val back = { model.navigate(if (page == Page.SET) Page.ACCOUNT else Page.PASSWORD) }
-    BackHandler(enabled = editing || state.pending != null) {
+    val back = { model.navigate(if (page == Page.RESET) Page.PASSWORD else Page.ACCOUNT) }
+    BackHandler(enabled = editing || page == Page.SCHOOL || state.pending != null) {
         if (state.pending == null) back()
     }
     MaterialTheme(colorScheme = Palette) {
@@ -75,6 +75,7 @@ internal fun AccountScreen(model: AccountViewModel) {
                         when (page) {
                             Page.RESTORE -> RestorePanel(state, model::restore)
                             Page.ACCOUNT -> Profile(state, model)
+                            Page.SCHOOL -> SchoolScreen(state, model, back)
                             else -> {
                                 if (editing) {
                                     val title = when {
@@ -281,6 +282,8 @@ private fun Profile(state: AccountState, model: AccountViewModel) {
         }
     }
     Spacer(Modifier.height(28.dp))
+    SchoolEntry(user, enabled) { model.navigate(Page.SCHOOL) }
+    Spacer(Modifier.height(12.dp))
     Surface(
         onClick = { model.navigate(Page.SET) }, enabled = enabled,
         shape = RoundedCornerShape(16.dp), color = Soft,
@@ -314,7 +317,7 @@ private fun RestorePanel(state: AccountState, retry: () -> Unit) {
 }
 
 @Composable
-private fun Feedback(state: AccountState) {
+internal fun Feedback(state: AccountState) {
     val message = state.error ?: state.notice ?: return
     Text(
         message, color = if (state.error != null) MaterialTheme.colorScheme.error else Purple,
@@ -324,12 +327,12 @@ private fun Feedback(state: AccountState) {
 }
 
 @Composable
-private fun Heading(title: String) {
+internal fun Heading(title: String) {
     Text(title, fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Ink)
 }
 
 @Composable
-private fun ActionButton(title: String, enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
+internal fun ActionButton(title: String, enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
     Button(
         onClick, Modifier.fillMaxWidth().heightIn(min = 54.dp),
         enabled = enabled, shape = RoundedCornerShape(16.dp),

@@ -112,7 +112,7 @@ func (f *fixture) request(method, path, token string, payload body, status int, 
 	if resp.StatusCode != status || result.Code != code || result.RequestID != "auth-integration" || resp.Header.Get("Cache-Control") != "no-store" {
 		f.Fatalf("%s: got HTTP %d %s, wanted %d %s with request ID and no-store", path, resp.StatusCode, result.Code, status, code)
 	}
-	if status != 200 || (path != "auth/login/code" && path != "auth/login/password" && path != "users/me") {
+	if status != 200 || (path != "auth/login/code" && path != "auth/login/password" && path != "users/me" && path != "schools" && path != "users/me/school") {
 		if string(result.Data) != "null" {
 			f.Fatalf("%s unexpectedly returned data", path)
 		}

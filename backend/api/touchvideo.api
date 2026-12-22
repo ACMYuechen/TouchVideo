@@ -2,7 +2,7 @@ syntax = "v1"
 
 info (
 	title:   "TouchVideo API"
-	desc:    "Health checks and email authentication"
+	desc:    "Health checks, email authentication and school selection"
 	version: "v1"
 )
 
@@ -50,10 +50,25 @@ type (
 		Code        string `json:"code"`
 		NewPassword string `json:"new_password"`
 	}
+	School {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	SchoolsResponse {
+		Code      string   `json:"code"`
+		Message   string   `json:"message"`
+		Data      []School `json:"data"`
+		RequestID string   `json:"request_id"`
+	}
+	SelectSchoolRequest {
+		SchoolID string `json:"school_id"`
+	}
 	CurrentUser {
-		ID          string `json:"id"`
-		Email       string `json:"email"`
-		HasPassword bool   `json:"has_password"`
+		ID                string  `json:"id"`
+		Email             string  `json:"email"`
+		HasPassword       bool    `json:"has_password"`
+		School            *School `json:"school"` // null if unset or unavailable
+		SchoolUnavailable bool    `json:"school_unavailable"`
 	}
 	LoginData {
 		Token     string      `json:"token"`
@@ -115,5 +130,18 @@ service touchvideo-api {
 
 	@handler SetPassword
 	put /me/password (SetPasswordRequest) returns (EmptyResponse)
+
+	@handler SelectSchool
+	put /me/school (SelectSchoolRequest) returns (UserResponse)
+}
+
+@server (
+	group:      account
+	prefix:     /api/v1
+	middleware: Session
+)
+service touchvideo-api {
+	@handler ListSchools
+	get /schools returns (SchoolsResponse)
 }
 

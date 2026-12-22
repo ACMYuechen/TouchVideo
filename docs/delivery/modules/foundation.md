@@ -8,12 +8,12 @@
 | --- | --- |
 | HTTP 基础 | 已完成配置校验、日志、请求标识、统一错误响应，以及 `/healthz`、`/readyz` |
 | 邮箱登录 | 验证码首次登录自动注册，支持密码登录、设置与找回、当前用户及退出。见 [联调说明](../../engineering/local-development.md#邮箱登录联调) |
-| Android 调试版 | [Kotlin + Compose 工程](../../../apps/android/) 已接入邮箱登录、账号和密码管理。见 [运行步骤](../../engineering/local-development.md#android-本地联调) |
+| Android 调试版 | [Kotlin + Compose 工程](../../../apps/android/) 已接入邮箱登录、密码管理和[账号选校](../records/2026-12-22-campus-selection.md)。见 [运行步骤](../../engineering/local-development.md#android-本地联调) |
 | 数据访问 | GORM AutoMigrate 管理 MySQL 用户表，Redis 保存验证码、频控和会话 |
 | 本地开发 | 已支持容器内启动、生成、格式化、检查及隔离集成测试；停止服务保留开发数据 |
 | 后端 CI | [工作流](../../../.github/workflows/backend-ci.yml) 已编写，本地验证通过；GitHub 上的通过、失败及日志上传仍待验收 |
 
-React 后台及校园归属、视频等业务功能尚未实现。产品目标与验收条件见 [MVP 需求](../../product/mvp.md)。
+视频发布、同校内容流和 React 运营后台尚未实现。产品目标与验收条件见 [MVP 需求](../../product/mvp.md)。
 
 ## 代码从哪里读
 
@@ -36,7 +36,7 @@ React 后台及校园归属、视频等业务功能尚未实现。产品目标�
 
 ## 后续工作
 
-- 补齐 [Android 邮箱登录剩余验收场景](../records/2026-12-22-android-email-login.md#2026-12-22-验证记录)，按试点规则细化校园归属。React 运营后台随审核业务建设。
+- 补齐 [Android 邮箱登录剩余验收场景](../records/2026-12-22-android-email-login.md#2026-12-22-验证记录)，在视频发布前明确作品归属与跨校访问规则。React 运营后台随审核业务建设。
 - 补齐后端 CI 的远端验收；操作入口见 [后端 CI](../../engineering/local-development.md#后端-ci)。
 - 自有测试服务器部署暂缓，按需要启动；iOS 和用户侧 Web 后续补充。
 

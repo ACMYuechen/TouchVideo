@@ -28,6 +28,19 @@ func TestAccountConfiguration(t *testing.T) {
 	if err := c.ValidateAccount(); err != nil {
 		t.Fatal(err)
 	}
+	schools := c.Schools
+	for _, invalid := range [][]SchoolConfig{
+		{{ID: "a", Name: "One"}, {ID: "a", Name: "Two"}},
+		{{ID: "bad id", Name: "One"}},
+		{{ID: "a", Name: "  "}},
+		{{ID: strings.Repeat("a", 33), Name: "One"}},
+	} {
+		c.Schools = invalid
+		if c.ValidateAccount() == nil {
+			t.Fatal("accepted invalid school configuration")
+		}
+	}
+	c.Schools = schools
 	c.Mail.Mode = "smtp"
 	c.Mail.Password = "private-fixture"
 	c.Mail.From = "bad\r\nBcc: another@example.org"

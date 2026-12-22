@@ -58,6 +58,10 @@ curl -i -H 'X-Request-ID: local-check' http://127.0.0.1:8080/readyz
 
 在 `apps/android/` 执行 `./gradlew testDebugUnitTest lintDebug` 检查客户端。单元测试使用模拟接口，无需设备或真实邮件。真机验收见 [Android 邮箱登录开发说明](../delivery/records/2026-12-22-android-email-login.md#验收要点)。
 
+### 选校联调
+
+登录后打开「我的账号 → 我的学校」。在 [API 配置](../../backend/etc/touchvideo-api.yaml) 的 `Schools` 中维护本地测试名单，修改后执行 `make up` 并重新打开「我的学校」。学校 ID 必须唯一，改名时保留 ID，停用时将 `Enabled` 设为 `false`。已选账号可在原学校停用后重选。请用测试账号验证确认操作。
+
 ## 开发命令
 
 ```bash

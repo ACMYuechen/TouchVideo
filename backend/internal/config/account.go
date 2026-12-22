@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -33,8 +34,23 @@ type MailConfig struct {
 	Timeout  time.Duration
 }
 
+type SchoolConfig struct {
+	ID      string
+	Name    string
+	Enabled bool
+}
+
+var schoolID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+
 // Only the API needs signing material and a mail transport. Migration does not.
 func (c Config) ValidateAccount() error {
+	seen := make(map[string]bool, len(c.Schools))
+	for i, school := range c.Schools {
+		if !schoolID.MatchString(school.ID) || seen[school.ID] || strings.TrimSpace(school.Name) == "" {
+			return fmt.Errorf("Schools[%d] requires a unique valid ID and a non-empty name", i)
+		}
+		seen[school.ID] = true
+	}
 	a := c.Auth
 	key, err := base64.StdEncoding.DecodeString(a.Secret)
 	if err != nil || len(key) != 32 {

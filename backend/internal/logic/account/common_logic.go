@@ -28,6 +28,7 @@ type CommonLogic struct {
 	policy    config.AuthConfig
 	key       []byte
 	hashSlots chan struct{}
+	schools   []types.School
 }
 
 func NewCommonLogic(users accountmodel.UsersModel, cache *redis.Client, sender Sender, c config.Config) (*CommonLogic, error) {
@@ -35,7 +36,14 @@ func NewCommonLogic(users accountmodel.UsersModel, cache *redis.Client, sender S
 		return nil, err
 	}
 	key, _ := base64.StdEncoding.DecodeString(c.Auth.Secret)
+	schools := make([]types.School, 0, len(c.Schools))
+	for _, school := range c.Schools {
+		if school.Enabled {
+			schools = append(schools, types.School{ID: school.ID, Name: school.Name})
+		}
+	}
 	return &CommonLogic{
+		schools:   schools,
 		users:     users,
 		cache:     cache,
 		sender:    sender,
@@ -67,7 +75,7 @@ func (l *CommonLogic) finishLogin(ctx context.Context, user accountmodel.Users) 
 	}
 	return &types.LoginResponse{
 		Code: "OK", Message: "ok", RequestID: middleware.RequestIDFrom(ctx),
-		Data: types.LoginData{User: currentUser(user), Token: token, ExpiresAt: expiry},
+		Data: types.LoginData{User: l.currentUser(user), Token: token, ExpiresAt: expiry},
 	}, nil
 }
 
@@ -98,8 +106,26 @@ func (l *CommonLogic) changePassword(ctx context.Context, user accountmodel.User
 	return nil
 }
 
-func currentUser(user accountmodel.Users) types.CurrentUser {
-	return types.CurrentUser{ID: strconv.FormatUint(user.ID, 10), Email: user.Email, HasPassword: user.PasswordHash != nil}
+func (l *CommonLogic) school(id string) *types.School {
+	for _, s := range l.schools {
+		if s.ID == id {
+			return &s
+		}
+	}
+	return nil
+}
+
+func (l *CommonLogic) currentUser(user accountmodel.Users) types.CurrentUser {
+	current := types.CurrentUser{ID: strconv.FormatUint(user.ID, 10), Email: user.Email, HasPassword: user.PasswordHash != nil}
+	if user.SchoolID != nil {
+		current.School = l.school(*user.SchoolID)
+		current.SchoolUnavailable = current.School == nil
+	}
+	return current
+}
+
+func (l *CommonLogic) userResponse(ctx context.Context, user accountmodel.Users) *types.UserResponse {
+	return &types.UserResponse{Code: "OK", Message: "ok", Data: l.currentUser(user), RequestID: middleware.RequestIDFrom(ctx)}
 }
 
 func emptyResponse(ctx context.Context, err error) (*types.EmptyResponse, error) {

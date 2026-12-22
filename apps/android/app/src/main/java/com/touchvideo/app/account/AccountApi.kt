@@ -14,16 +14,21 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import java.util.concurrent.TimeUnit
 
+internal data class School(val id: String, val name: String)
+
 internal data class User(
     val id: String,
     val email: String,
     @SerializedName("has_password") val hasPassword: Boolean,
+    val school: School? = null,
+    @SerializedName("school_unavailable") val schoolUnavailable: Boolean = false,
 )
 
 // Keep credentials out of generated data class toString methods.
 internal class SendCode(val purpose: String, val email: String?)
 internal class CodeLogin(val email: String, val code: String)
 internal class PasswordLogin(val email: String, val password: String)
+internal class SchoolChoice(@SerializedName("school_id") val schoolId: String)
 internal class PasswordChange(
     val code: String,
     @SerializedName("new_password") val newPassword: String,
@@ -49,6 +54,15 @@ internal interface AccountApi {
 
     @GET("users/me")
     suspend fun me(@Header("Authorization") bearer: String): Response<Envelope<User>>
+
+    @GET("schools")
+    suspend fun schools(@Header("Authorization") bearer: String): Response<Envelope<List<School>>>
+
+    @PUT("users/me/school")
+    suspend fun selectSchool(
+        @Body body: SchoolChoice,
+        @Header("Authorization") bearer: String,
+    ): Response<Envelope<User>>
 
     @PUT("users/me/password")
     suspend fun setPassword(

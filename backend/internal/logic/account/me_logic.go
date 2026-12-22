@@ -31,5 +31,5 @@ func (l *MeLogic) Me() (*types.UserResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &types.UserResponse{Code: "OK", Message: "ok", Data: currentUser(user), RequestID: middleware.RequestIDFrom(l.ctx)}, nil
+	return l.userResponse(l.ctx, user), nil
 }

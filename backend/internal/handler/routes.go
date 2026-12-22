@@ -61,9 +61,22 @@ func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 					Path:    "/me/password",
 					Handler: account.SetPasswordHandler(serverCtx),
 				},
+				{
+					Method:  http.MethodPut,
+					Path:    "/me/school",
+					Handler: account.SelectSchoolHandler(serverCtx),
+				},
 			}...,
 		),
 		rest.WithPrefix("/api/v1/users"),
+	)
+
+	server.AddRoutes(
+		rest.WithMiddlewares(
+			[]rest.Middleware{serverCtx.Session},
+			rest.Route{Method: http.MethodGet, Path: "/schools", Handler: account.ListSchoolsHandler(serverCtx)},
+		),
+		rest.WithPrefix("/api/v1"),
 	)
 
 	server.AddRoutes(

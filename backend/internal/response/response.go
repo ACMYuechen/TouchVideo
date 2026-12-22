@@ -40,16 +40,18 @@ func ErrorHandler(ctx context.Context, err error) (int, any) {
 }
 
 var accountErrors = map[error]Error{
-	account.ErrInvalid:        {Status: 400, Code: "INVALID_ARGUMENT"},
-	account.ErrCode:           {Status: 400, Code: "CODE_INVALID"},
-	account.ErrPasswordPolicy: {Status: 400, Code: "PASSWORD_POLICY"},
-	account.ErrAuth:           {Status: 401, Code: "AUTH_FAILED"},
-	account.ErrSession:        {Status: 401, Code: "UNAUTHENTICATED"},
-	account.ErrDisabled:       {Status: 403, Code: "ACCOUNT_DISABLED"},
-	account.ErrChanged:        {Status: 409, Code: "AUTH_STATE_CHANGED"},
-	account.ErrRate:           {Status: 429, Code: "RATE_LIMITED"},
-	account.ErrDependency:     {Status: 503, Code: "DEPENDENCY_UNAVAILABLE"},
-	account.ErrMail:           {Status: 503, Code: "EMAIL_SEND_FAILED"},
+	account.ErrInvalid:           {Status: 400, Code: "INVALID_ARGUMENT"},
+	account.ErrCode:              {Status: 400, Code: "CODE_INVALID"},
+	account.ErrPasswordPolicy:    {Status: 400, Code: "PASSWORD_POLICY"},
+	account.ErrAuth:              {Status: 401, Code: "AUTH_FAILED"},
+	account.ErrSession:           {Status: 401, Code: "UNAUTHENTICATED"},
+	account.ErrDisabled:          {Status: 403, Code: "ACCOUNT_DISABLED"},
+	account.ErrChanged:           {Status: 409, Code: "AUTH_STATE_CHANGED"},
+	account.ErrRate:              {Status: 429, Code: "RATE_LIMITED"},
+	account.ErrDependency:        {Status: 503, Code: "DEPENDENCY_UNAVAILABLE"},
+	account.ErrMail:              {Status: 503, Code: "EMAIL_SEND_FAILED"},
+	account.ErrSchoolUnavailable: {Status: 400, Code: "SCHOOL_UNAVAILABLE"},
+	account.ErrSchoolLocked:      {Status: 409, Code: "SCHOOL_LOCKED"},
 }
 
 func NotFound(w http.ResponseWriter, r *http.Request) {

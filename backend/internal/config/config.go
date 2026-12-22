@@ -17,7 +17,8 @@ type Config struct {
 	Redis            RedisConfig
 	Auth             AuthConfig
 	Mail             MailConfig
-	ReadinessTimeout time.Duration `json:",default=2s"`
+	Schools          []SchoolConfig `json:",optional"`
+	ReadinessTimeout time.Duration  `json:",default=2s"`
 }
 
 type MySQLConfig struct {

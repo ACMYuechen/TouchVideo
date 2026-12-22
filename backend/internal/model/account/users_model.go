@@ -15,6 +15,7 @@ type UsersModel interface {
 	usersModel
 	FindOrCreateByEmail(ctx context.Context, email string, verifiedAt time.Time) (*Users, error)
 	UpdatePassword(ctx context.Context, id, expectedVersion uint64, hash string) (bool, error)
+	SelectSchool(ctx context.Context, user Users, schoolID string) (bool, error)
 }
 
 type customUsersModel struct {
@@ -48,5 +49,13 @@ func (m *customUsersModel) UpdatePassword(ctx context.Context, id, expectedVersi
 	result := m.conn.WithContext(ctx).Model(&Users{}).
 		Where("id = ? AND auth_version = ? AND status = ?", id, expectedVersion, "active").
 		Updates(map[string]any{"password_hash": hash, "auth_version": gorm.Expr("auth_version + 1")})
+	return result.RowsAffected == 1, result.Error
+}
+
+// MySQL's null-safe equality covers both first selection and replacing a disabled school.
+func (m *customUsersModel) SelectSchool(ctx context.Context, user Users, schoolID string) (bool, error) {
+	result := m.conn.WithContext(ctx).Model(&Users{}).
+		Where("id = ? AND auth_version = ? AND status = ? AND school_id <=> ?", user.ID, user.AuthVersion, "active", user.SchoolID).
+		Update("school_id", schoolID)
 	return result.RowsAffected == 1, result.Error
 }
