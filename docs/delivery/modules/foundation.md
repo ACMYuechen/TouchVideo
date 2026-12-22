@@ -8,11 +8,12 @@
 | --- | --- |
 | HTTP 基础 | 已完成配置校验、日志、请求标识、统一错误响应，以及 `/healthz`、`/readyz` |
 | 邮箱登录 | 验证码首次登录自动注册，支持密码登录、设置与找回、当前用户及退出。见 [联调说明](../../engineering/local-development.md#邮箱登录联调) |
+| Android 调试版 | [Kotlin + Compose 工程](../../../apps/android/) 已接入邮箱登录、账号和密码管理。见 [运行步骤](../../engineering/local-development.md#android-本地联调) |
 | 数据访问 | GORM AutoMigrate 管理 MySQL 用户表，Redis 保存验证码、频控和会话 |
 | 本地开发 | 已支持容器内启动、生成、格式化、检查及隔离集成测试；停止服务保留开发数据 |
 | 后端 CI | [工作流](../../../.github/workflows/backend-ci.yml) 已编写，本地验证通过；GitHub 上的通过、失败及日志上传仍待验收 |
 
-Android、React 后台及校园归属、视频等业务功能尚未实现。产品目标与验收条件见 [MVP 需求](../../product/mvp.md)。
+React 后台及校园归属、视频等业务功能尚未实现。产品目标与验收条件见 [MVP 需求](../../product/mvp.md)。
 
 ## 代码从哪里读
 
@@ -27,14 +28,15 @@ Android、React 后台及校园归属、视频等业务功能尚未实现。产�
 | [migration](../../../backend/internal/migration/migrate.go) | 注册各模块的模型，API 按配置在启动时逐表迁移。[模型开发流程](../../engineering/local-development.md#新增或修改模型) |
 | [middleware](../../../backend/internal/middleware/) / [response](../../../backend/internal/response/) | 请求标识、会话鉴权与统一错误响应 |
 | [Makefile](../../../Makefile) / [dev.sh](../../../scripts/dev.sh) / [Compose](../../../deploy/compose.dev.yaml) | 开发命令、执行脚本和容器编排 |
+| [Android](../../../apps/android/app/src/main/java/com/touchvideo/app/) | 从 `MainActivity` 进入，`ui/` 包含页面，`account/` 管理状态和接口调用，`session/` 保存加密会话 |
 
 先沿 `/readyz` 阅读：`handler/health/readyz_handler.go` → `logic/health/readyz_logic.go` → `svc.ServiceContext.Ready`，即可看到一次请求如何检查 MySQL/Redis 并返回响应。
 
-各端使用同一仓库；后续在 `apps/android/`、`apps/admin/`、`apps/ios/`、`apps/web/` 建立独立工程，目前这些目录尚未创建。
+各端使用同一仓库，Android 工程位于 `apps/android/`。后续按需建立 `apps/admin/`、`apps/ios/` 和 `apps/web/`。
 
 ## 后续工作
 
-- 完成真实邮箱收信验收，建立 Kotlin Android 工程并联调登录。React 运营后台随审核业务建设，校园归属按试点规则继续细化。
+- 补齐 [Android 邮箱登录剩余验收场景](../records/2026-12-22-android-email-login.md#2026-12-22-验证记录)，按试点规则细化校园归属。React 运营后台随审核业务建设。
 - 补齐后端 CI 的远端验收；操作入口见 [后端 CI](../../engineering/local-development.md#后端-ci)。
 - 自有测试服务器部署暂缓，按需要启动；iOS 和用户侧 Web 后续补充。
 

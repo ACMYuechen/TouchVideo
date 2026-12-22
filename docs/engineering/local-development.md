@@ -46,6 +46,18 @@ curl -i -H 'X-Request-ID: local-check' http://127.0.0.1:8080/readyz
 
 本地直连时按请求来源 IP 限流。同一邮箱的不同用途共用发信冷却时间，更换用途前需等冷却结束。
 
+## Android 本地联调
+
+用 Android Studio 打开仓库内的 [apps/android](../../apps/android/)，准备 JDK 17、Android SDK Platform 36 和 Build Tools 36.0.0。使用项目自带的 Gradle Wrapper。先在仓库根目录执行 `make up`，真实收信按上节配置。发信凭证只放在后端。
+
+1. 连接开启 USB 调试的手机并允许本机调试，或启动模拟器。执行 `adb devices` 确认设备状态为 `device`。Windows 连接手机、WSL 运行后端时，在 WSL 使用 `adb.exe`。
+2. 执行 `adb reverse tcp:8080 tcp:8080`，让调试版访问本机 API。右侧端口对应后端的 `API_PORT`。
+3. 在 Android Studio 运行 `app`，或在 `apps/android/` 执行 `./gradlew assembleDebug`，再执行 `adb install -r app/build/outputs/apk/debug/app-debug.apk`。Windows 终端使用 `gradlew.bat`。在手机上确认安装后打开 TouchVideo。
+
+**手机提示连接失败时**，先在电脑执行 `curl http://127.0.0.1:8080/readyz`。若服务正常，执行 `adb reverse --list` 检查端口转发。USB 重连或 ADB 重启后转发可能丢失，此时重新执行第 2 步，再在原页面重试，无需重装或清除数据。
+
+在 `apps/android/` 执行 `./gradlew testDebugUnitTest lintDebug` 检查客户端。单元测试使用模拟接口，无需设备或真实邮件。真机验收见 [Android 邮箱登录开发说明](../delivery/records/2026-12-22-android-email-login.md#验收要点)。
+
 ## 开发命令
 
 ```bash
