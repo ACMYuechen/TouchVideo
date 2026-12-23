@@ -11,8 +11,10 @@ import (
 	"github.com/ACMYuechen/TouchVideo/backend/internal/config"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/infra"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/logic/account"
+	"github.com/ACMYuechen/TouchVideo/backend/internal/logic/video"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/middleware"
 	accountmodel "github.com/ACMYuechen/TouchVideo/backend/internal/model/account"
+	videomodel "github.com/ACMYuechen/TouchVideo/backend/internal/model/video"
 	"github.com/redis/go-redis/v9"
 	"github.com/zeromicro/go-zero/rest"
 	"gorm.io/gorm"
@@ -23,6 +25,7 @@ type ServiceContext struct {
 	DB      *gorm.DB
 	Redis   *redis.Client
 	Account *account.CommonLogic
+	Video   *video.CommonLogic
 	Session rest.Middleware
 }
 
@@ -51,6 +54,7 @@ func NewWithSender(c config.Config, sender account.Sender) (*ServiceContext, err
 		_ = s.Close()
 		return nil, err
 	}
+	s.Video = video.NewCommonLogic(videomodel.NewUploadsModel(db), s.Account, c.UploadDir)
 	s.Session = middleware.NewSessionMiddleware(s.Account.Authenticate).Handle
 	return s, nil
 }

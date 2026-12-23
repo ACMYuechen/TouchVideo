@@ -15,7 +15,7 @@ make ps
 
 首次运行会从 `.env.example` 创建本地 `.env`。`make up` 在缺少 `AUTH_SECRET` 时自动追加一个随机密钥，保留已有配置。默认 API 地址为 `http://127.0.0.1:8080`。MySQL/Redis 只在 Compose 网络中开放。示例凭证仅用于开发。
 
-`make up` 构建开发镜像，等待 MySQL 和 Redis 健康后启动 API。API 在监听端口前按顺序迁移已注册的模型，任一迁移失败就停止启动。初次构建需要下载基础镜像和 Go 依赖，后续复用 Docker 构建缓存。修改 Go 源码后再次执行 `make up` 更新容器。
+`make up` 构建开发镜像，等待 MySQL 和 Redis 健康后启动 API。API 在监听端口前按顺序迁移已注册的模型，任一迁移失败就停止启动。初次构建需要下载基础镜像、Go 依赖和 FFmpeg，后续复用 Docker 构建缓存。修改 Go 源码后再次执行 `make up` 更新容器。
 
 依赖就绪等待有超时；构建、依赖启动、迁移或 API 就绪失败时，命令返回非零退出码并停止后续步骤。启动流程保留已有配置与数据卷。
 
@@ -61,6 +61,14 @@ curl -i -H 'X-Request-ID: local-check' http://127.0.0.1:8080/readyz
 ### 选校联调
 
 登录后打开「我的账号 → 我的学校」。在 [API 配置](../../backend/etc/touchvideo-api.yaml) 的 `Schools` 中维护本地测试名单，修改后执行 `make up` 并重新打开「我的学校」。学校 ID 必须唯一，改名时保留 ID，停用时将 `Enabled` 设为 `false`。已选账号可在原学校停用后重选。请用测试账号验证确认操作。
+
+### 视频上传联调
+
+在「我的账号 → 上传视频」选择一段 [符合本地规则的 MP4](../delivery/records/2026-12-22-video-upload.md#本地上传规则)，预览、填写描述并确认学校。上传期间保持在前台。进度到 100% 后等待服务端确认，再到「我的上传」刷新。中断后重新进入上传页，客户端会按账号查原任务，允许重试时从头发送。
+
+API 镜像内置 FFprobe 和 FFmpeg。MySQL 的 `uploads` 记录任务，`videos` 记录待处理作品。原件存放在 Compose 的 `video_data` 卷，容器路径为 `/var/lib/touchvideo/videos`，没有公开下载地址。保留卷重建容器会保留已完成的原件。当前按单个 API 实例运行，启动时会回收上次进程中断的写入。
+
+`make test` 使用隔离卷验证上传和容器重建。可用 `TOUCHVIDEO_SLOW_UPLOAD=1 make test` 追加 100 MiB、2 Mbit/s 的上传测试，约多用 7 分钟。
 
 ## 开发命令
 
@@ -132,7 +140,7 @@ MySQL 官方镜像的初始化环境变量只在空数据目录上创建库和�
 - 镜像或依赖下载失败：检查开发机和 Docker 引擎的网络/代理；修复后重新执行命令，失败不会标记为启动成功。
 - 数据库连接失败：通过 `make logs` 检查具体依赖，核对 `.env` 与已有数据库账号。Go 在容器内使用 `mysql:3306` 和 `redis:6379`。
 - 就绪检查失败：`make ps` 查看容器健康状态，`make logs` 查看诊断；运行期间停止数据服务会使 `/readyz` 返回 503，`/healthz` 仍可返回 200。
-- 停止与恢复：`make down` 保留 MySQL/Redis 命名卷；再次 `make up` 使用原数据。Redis 启用 AOF 持久化。
+- 停止与恢复：`make down` 保留 MySQL、Redis 和视频原件的命名卷；再次 `make up` 使用原数据。Redis 启用 AOF 持久化。
 - 复制到其他主机：准备 Docker/Compose、Make、Bash，获取仓库并准备目标开发配置，再执行 `make up`。使用兼容 CPU 架构的镜像，已有数据通过独立备份恢复迁移。
 
 复现验证可以使用新的检出目录和独立项目名，例如 `COMPOSE_PROJECT_NAME=touchvideo-repro API_PORT=18080 make up`。这会创建单独的开发容器和数据卷；常规 `make down` 也需要指定相同项目名。实际服务器部署、离线分发和生产数据迁移在后续阶段验证。

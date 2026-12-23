@@ -9,6 +9,9 @@ RUN go install github.com/zeromicro/go-zero/tools/goctl@v1.11.0
 FROM ${TOUCHVIDEO_TOOLS_IMAGE} AS development
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 COPY backend/ ./
 RUN go build -o /usr/local/bin/touchvideo . \
     && go build -o /usr/local/bin/touchvideo-migrate ./cmd/migrate

@@ -90,3 +90,50 @@ type UserResponse struct {
 	Data      CurrentUser `json:"data"`
 	RequestID string      `json:"request_id"`
 }
+
+type CreateUploadRequest struct {
+	ClientUploadID string `json:"client_upload_id"`
+	SchoolID       string `json:"school_id"`
+	Description    string `json:"description,optional"`
+	SizeBytes      int64  `json:"size_bytes"`
+	SHA256         string `json:"sha256"`
+}
+
+type UploadRequest struct {
+	ID uint64 `path:"id"`
+}
+
+type ListUploadsRequest struct {
+	Before uint64 `form:"before,optional"`
+}
+
+type Upload struct {
+	ID          string `json:"id"`
+	SchoolID    string `json:"school_id"`
+	Description string `json:"description"`
+	SizeBytes   int64  `json:"size_bytes"`
+	Status      string `json:"status"`
+	ErrorCode   string `json:"error_code"`
+	Retryable   bool   `json:"retryable"`
+	VideoID     string `json:"video_id"`
+	CreatedAt   int64  `json:"created_at"`
+}
+
+type UploadResponse struct {
+	Code      string `json:"code"`
+	Message   string `json:"message"`
+	Data      Upload `json:"data"`
+	RequestID string `json:"request_id"`
+}
+
+type UploadList struct {
+	Items      []Upload `json:"items"`
+	NextCursor string   `json:"next_cursor"`
+}
+
+type UploadListResponse struct {
+	Code      string     `json:"code"`
+	Message   string     `json:"message"`
+	Data      UploadList `json:"data"`
+	RequestID string     `json:"request_id"`
+}

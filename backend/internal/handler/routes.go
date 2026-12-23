@@ -9,12 +9,23 @@ import (
 
 	account "github.com/ACMYuechen/TouchVideo/backend/internal/handler/account"
 	health "github.com/ACMYuechen/TouchVideo/backend/internal/handler/health"
+	"github.com/ACMYuechen/TouchVideo/backend/internal/handler/video"
+	videologic "github.com/ACMYuechen/TouchVideo/backend/internal/logic/video"
 	"github.com/ACMYuechen/TouchVideo/backend/internal/svc"
 
 	"github.com/zeromicro/go-zero/rest"
 )
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
+	server.AddRoutes(rest.WithMiddlewares([]rest.Middleware{serverCtx.Session},
+		rest.Route{Method: http.MethodPost, Path: "/uploads", Handler: video.CreateUploadHandler(serverCtx)},
+		rest.Route{Method: http.MethodGet, Path: "/uploads", Handler: video.ListUploadsHandler(serverCtx)},
+		rest.Route{Method: http.MethodGet, Path: "/uploads/:id", Handler: video.GetUploadHandler(serverCtx)},
+	), rest.WithPrefix("/api/v1"))
+	server.AddRoutes(rest.WithMiddlewares([]rest.Middleware{serverCtx.Session},
+		rest.Route{Method: http.MethodPut, Path: "/uploads/:id/content", Handler: video.UploadContentHandler(serverCtx)},
+	), rest.WithPrefix("/api/v1"), rest.WithMaxBytes(videologic.MaxBytes), rest.WithTimeout(10*time.Minute))
+
 	server.AddRoutes(
 		[]rest.Route{
 			{

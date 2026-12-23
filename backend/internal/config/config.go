@@ -13,6 +13,7 @@ import (
 
 type Config struct {
 	rest.RestConf
+	UploadDir        string `json:",default=videos"`
 	MySQL            MySQLConfig
 	Redis            RedisConfig
 	Auth             AuthConfig

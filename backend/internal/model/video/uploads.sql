@@ -1,0 +1,21 @@
+CREATE TABLE uploads (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id BIGINT UNSIGNED NOT NULL,
+    client_upload_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    school_id VARCHAR(32) NOT NULL,
+    description VARCHAR(100) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    sha256 CHAR(64) NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    active_user_id BIGINT UNSIGNED NULL,
+    attempt VARCHAR(32) NOT NULL DEFAULT '',
+    error_code VARCHAR(48) NOT NULL DEFAULT '',
+    video_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at DATETIME(3) NULL,
+    updated_at DATETIME(3) NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY ux_upload_owner_key (user_id, client_upload_id),
+    UNIQUE KEY ux_upload_active (active_user_id),
+    KEY ix_upload_list (user_id, id),
+    KEY ix_upload_expiry (status, updated_at)
+) ENGINE=InnoDB;

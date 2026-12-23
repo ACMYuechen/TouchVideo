@@ -1,0 +1,170 @@
+package com.touchvideo.app.video
+
+import com.touchvideo.app.account.AccountError
+import com.touchvideo.app.account.MemorySession
+import com.touchvideo.app.account.School
+import com.touchvideo.app.account.User
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.TimeUnit
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class UploadTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val server = MockWebServer()
+    private val owner = User("7", "test@example.org", false, School("lake", "青湖"))
+    private val store by lazy { DraftStore(folder.root) {} }
+    private val repo by lazy {
+        UploadRepository(createUploadApi(server.url("/api/v1/").toString()), MemorySession("test"), store)
+    }
+    private val pending = """{"id":"1","school_id":"lake","status":"pending","size_bytes":3,"retryable":true,"description":""}"""
+    private val completed = """{"id":"1","school_id":"lake","status":"completed","size_bytes":3,"video_id":"8","description":""}"""
+    private val list = """{"items":[]}"""
+
+    @Before fun setup() = Dispatchers.setMain(Dispatchers.Unconfined)
+
+    @After fun close() {
+        Dispatchers.resetMain()
+        server.shutdown()
+    }
+
+    private fun reply(data: String) = server.enqueue(MockResponse().setBody("""{"code":"OK","data":$data}"""))
+
+    private suspend fun pick(previous: Draft? = null, text: String = "abc") =
+        store.pick("7", "lake", previous) { text.byteInputStream() }
+
+    private suspend fun UploadViewModel.idle() = withTimeout(5000) { state.first { it.owner != null && !it.busy } }
+
+    @Test fun draftSurvivesMissingFileAndIsIsolatedByOwner() = runBlocking {
+        val draft = pick().copy(submitted = true, taskId = "1")
+        store.save("7", draft)
+        assertNull(store.restore("2"))
+        assertTrue(store.video("7", draft).delete())
+        assertEquals(draft, store.restore("7"))
+        assertEquals(draft, pick(draft))
+        val changed = pick(draft, "def")
+        assertNotEquals(draft.params.key, changed.params.key)
+        assertFalse(changed.submitted)
+        assertFalse(store.video("7", draft).exists())
+        assertTrue(folder.root.resolve("7/draft.json").setLastModified(1))
+        assertNull(store.restore("7"))
+        assertFalse(store.video("7", changed).exists())
+    }
+
+    @Test fun copyFailuresDoNotReplaceThePreviousDraft() = runBlocking {
+        val draft = pick()
+        for (cause in listOf(SecurityException(), IOException())) {
+            try {
+                store.pick("7", "lake", draft) {
+                    object : InputStream() {
+                        override fun read(): Int = throw cause
+                    }
+                }
+                fail("copy succeeded")
+            } catch (e: AccountError) {
+                assertEquals(if (cause is IOException) "LOCAL_STORAGE" else "FILE_ACCESS", e.code)
+            }
+            assertEquals(2, folder.root.resolve("7").listFiles()?.size)
+            assertEquals(draft, store.restore("7"))
+        }
+    }
+
+    @Test fun emptyHttpErrorsAndRetryAfter() = runBlocking {
+        for ((status, code) in mapOf(401 to "UNAUTHENTICATED", 413 to "VIDEO_TOO_LARGE", 429 to "RATE_LIMITED")) {
+            server.enqueue(MockResponse().setResponseCode(status).setHeader("Retry-After", "7"))
+            try {
+                repo.list(null)
+                fail("accepted HTTP $status")
+            } catch (e: AccountError) {
+                assertEquals(code, e.code)
+                assertEquals(7, e.retryAfter)
+            }
+        }
+    }
+
+    @Test fun lostCreateResponseReusesParametersOnReopenWithoutSending() = runBlocking {
+        val draft = pick().copy(submitted = true)
+        store.save("7", draft)
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        try {
+            repo.status("7", draft)
+            fail("expected disconnect")
+        } catch (_: IOException) {
+            assertEquals(draft, store.restore("7"))
+        }
+        reply(pending)
+        reply(list)
+        val vm = UploadViewModel(repo)
+        vm.open(owner)
+        assertEquals("1", vm.idle().draft?.taskId)
+        assertEquals(server.takeRequest().body.readUtf8(), server.takeRequest().body.readUtf8())
+        assertEquals("GET", server.takeRequest().method)
+        assertEquals(3, server.requestCount)
+        vm.leave()
+        assertNull(vm.state.value.preview)
+    }
+
+    @Test fun lostPutResponseIsReconciledAndDoesNotUploadAgain() = runBlocking {
+        reply(list)
+        val vm = UploadViewModel(repo)
+        vm.open(owner)
+        vm.idle()
+        vm.pick { "abc".byteInputStream() }
+        vm.idle()
+        reply(pending)
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        reply(completed)
+        reply("""{"items":[$completed]}""")
+        vm.submit()
+        vm.submit()
+        val result = vm.idle()
+        assertTrue(result.items.single().complete)
+        assertNull(result.error)
+        assertNull(result.draft)
+        assertNull(store.restore("7"))
+        val calls = List(5) { requireNotNull(server.takeRequest(1, TimeUnit.SECONDS)) }
+        assertEquals(listOf("GET", "POST", "PUT", "GET", "GET"), calls.map { it.method })
+        val upload = calls[2]
+        assertEquals("/api/v1/uploads/1/content", upload.path)
+        assertEquals("video/mp4", upload.getHeader("Content-Type"))
+        assertEquals("Bearer test", upload.getHeader("Authorization"))
+        assertEquals("abc", upload.body.readUtf8())
+    }
+
+    @Test fun progressWaitsForServerAndCancelRechecksStatus() = runBlocking {
+        reply(list)
+        val vm = UploadViewModel(repo)
+        vm.open(owner)
+        vm.idle()
+        vm.pick { "abc".byteInputStream() }
+        vm.idle()
+        reply(pending)
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        reply(completed)
+        reply("""{"items":[$completed]}""")
+        vm.submit()
+        val uploading = withTimeout(5000) { vm.state.first { it.step == UploadStep.CONFIRMING } }
+        assertEquals(100, uploading.percent)
+        assertFalse(requireNotNull(uploading.task).complete)
+        repeat(3) { assertNotNull(server.takeRequest(2, TimeUnit.SECONDS)) }
+        vm.cancelTransfer()
+        assertTrue(vm.idle().items.single().complete)
+        assertNull(store.restore("7"))
+    }
+}

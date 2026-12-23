@@ -37,7 +37,7 @@ internal class PasswordChange(
 
 internal class Login(val token: String?, val user: User?)
 internal class Envelope<T>(val code: String?, val data: T?)
-internal class AccountError(val code: String) : Exception(code)
+internal class AccountError(val code: String, val retryAfter: Int? = null) : Exception(code)
 
 internal interface AccountApi {
     @POST("auth/email-codes")
@@ -79,7 +79,9 @@ internal interface AccountApi {
 
 private val gson = Gson()
 
-internal fun createAccountApi(baseUrl: String = "http://127.0.0.1:8080/api/v1/"): AccountApi {
+internal const val API_URL = "http://127.0.0.1:8080/api/v1/"
+
+internal fun createAccountApi(baseUrl: String = API_URL): AccountApi {
     val client = OkHttpClient.Builder()
         .callTimeout(15, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
@@ -107,5 +109,13 @@ internal fun <T> Response<Envelope<T>>.checked(): T? {
             null
         }
     }
-    throw AccountError(errorCode ?: if (code() == 429) "RATE_LIMITED" else "INVALID_RESPONSE")
+    val fallback = when (code()) {
+        401 -> "UNAUTHENTICATED"
+        413 -> "VIDEO_TOO_LARGE"
+        415, 422 -> "INVALID_VIDEO"
+        429 -> "RATE_LIMITED"
+        in 500..599 -> "DEPENDENCY_UNAVAILABLE"
+        else -> "INVALID_RESPONSE"
+    }
+    throw AccountError(errorCode ?: fallback, headers()["Retry-After"]?.toIntOrNull())
 }

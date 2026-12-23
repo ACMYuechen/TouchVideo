@@ -134,3 +134,8 @@ func emptyResponse(ctx context.Context, err error) (*types.EmptyResponse, error)
 	}
 	return &types.EmptyResponse{Code: "OK", Message: "ok", RequestID: middleware.RequestIDFrom(ctx)}, nil
 }
+
+// HasSchool checks the live account against the enabled school catalogue.
+func (l *CommonLogic) HasSchool(user accountmodel.Users, id string) bool {
+	return user.SchoolID != nil && *user.SchoolID == id && l.school(id) != nil
+}

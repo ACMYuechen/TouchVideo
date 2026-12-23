@@ -6,6 +6,7 @@ import (
 	"time"
 
 	accountmodel "github.com/ACMYuechen/TouchVideo/backend/internal/model/account"
+	videomodel "github.com/ACMYuechen/TouchVideo/backend/internal/model/video"
 	"github.com/zeromicro/go-zero/core/logx"
 	"gorm.io/gorm"
 )
@@ -22,6 +23,8 @@ func Run(db *gorm.DB) error {
 	conn := db.WithContext(ctx).Set("gorm:table_options", "ENGINE=InnoDB").Session(&gorm.Session{})
 	return migrate(
 		accountmodel.NewUsersModel(conn),
+		videomodel.NewUploadsModel(conn),
+		videomodel.NewVideosModel(conn),
 	)
 }
 

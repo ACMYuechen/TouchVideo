@@ -20,6 +20,8 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-}
       EMAIL_PASSWORD: ${EMAIL_PASSWORD:-}
       TOUCHVIDEO_CONFIG: /workspace/backend/etc/touchvideo-api.yaml
+    volumes:
+      - video_data:/var/lib/touchvideo/videos
     ports:
       - "${API_BIND:-127.0.0.1}:${API_PORT:-8080}:8080"
     depends_on:
@@ -70,3 +72,4 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  video_data:

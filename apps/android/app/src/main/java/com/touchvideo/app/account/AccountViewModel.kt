@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 
 internal enum class Page(val purpose: String? = null) {
-    RESTORE, CODE("login"), PASSWORD, ACCOUNT, SCHOOL, SET("set_password"), RESET("reset_password")
+    RESTORE, CODE("login"), PASSWORD, ACCOUNT, SCHOOL, UPLOAD, SET("set_password"), RESET("reset_password")
 }
 
 internal enum class Operation { SEND, SUBMIT, RESTORE, LOGOUT, LOAD_SCHOOLS, SAVE_SCHOOL }
@@ -68,7 +68,7 @@ internal class AccountViewModel(
             loadSchools()
             return
         }
-        if (page == Page.SET || page == Page.ACCOUNT) {
+        if (page == Page.SET || page == Page.ACCOUNT || page == Page.UPLOAD) {
             if (ui.user == null) return
         } else if (ui.user != null || page == Page.RESTORE) return
         ui = ui.copy(page = page, error = null, notice = null, schools = null, selectedSchool = null)
@@ -146,6 +146,20 @@ internal class AccountViewModel(
         }
     }
 
+    fun sessionExpired() = request(Operation.RESTORE) {
+        expireSession()
+    }
+
+    private suspend fun expireSession() {
+        showLogin()
+        invalid("登录状态已失效，请重新登录")
+        try {
+            repository.clearSession()
+        } catch (_: IOException) {
+            invalid("无法清除本地会话，请重试")
+        }
+    }
+
     fun logout() = request(Operation.LOGOUT) {
         repository.logout()
         showLogin()
@@ -212,13 +226,7 @@ internal class AccountViewModel(
                 throw e
             } catch (e: AccountError) {
                 if (e.code == "UNAUTHENTICATED" || e.code == "AUTH_STATE_CHANGED") {
-                    showLogin()
-                    invalid("登录状态已失效，请重新登录")
-                    try {
-                        repository.clearSession()
-                    } catch (_: IOException) {
-                        invalid("无法清除本地会话，请重试")
-                    }
+                    expireSession()
                 } else {
                     if (e.code == "SCHOOL_UNAVAILABLE" || e.code == "SCHOOL_LOCKED") {
                         ui = ui.copy(schools = null, selectedSchool = null)

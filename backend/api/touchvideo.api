@@ -145,3 +145,74 @@ service touchvideo-api {
 	get /schools returns (SchoolsResponse)
 }
 
+
+type (
+	CreateUploadRequest {
+		ClientUploadID string `json:"client_upload_id"`
+		SchoolID string `json:"school_id"`
+		Description string `json:"description,optional"`
+		SizeBytes int64 `json:"size_bytes"`
+		SHA256 string `json:"sha256"`
+	}
+	UploadRequest {
+		ID uint64 `path:"id"`
+	}
+	ListUploadsRequest {
+		Before uint64 `form:"before,optional"`
+	}
+	Upload {
+		ID string `json:"id"`
+		SchoolID string `json:"school_id"`
+		Description string `json:"description"`
+		SizeBytes int64 `json:"size_bytes"`
+		Status string `json:"status"`
+		ErrorCode string `json:"error_code"`
+		Retryable bool `json:"retryable"`
+		VideoID string `json:"video_id"`
+		CreatedAt int64 `json:"created_at"`
+	}
+	UploadResponse {
+		Code string `json:"code"`
+		Message string `json:"message"`
+		Data Upload `json:"data"`
+		RequestID string `json:"request_id"`
+	}
+	UploadList {
+		Items []Upload `json:"items"`
+		NextCursor string `json:"next_cursor"`
+	}
+	UploadListResponse {
+		Code string `json:"code"`
+		Message string `json:"message"`
+		Data UploadList `json:"data"`
+		RequestID string `json:"request_id"`
+	}
+)
+
+@server (
+	group: video
+	prefix: /api/v1
+	middleware: Session
+)
+service touchvideo-api {
+	@handler CreateUpload
+	post /uploads (CreateUploadRequest) returns (UploadResponse)
+
+	@handler ListUploads
+	get /uploads (ListUploadsRequest) returns (UploadListResponse)
+
+	@handler GetUpload
+	get /uploads/:id (UploadRequest) returns (UploadResponse)
+}
+
+@server (
+	group: video
+	prefix: /api/v1
+	middleware: Session
+	timeout: 10m
+)
+service touchvideo-api {
+	// Body is the raw video/mp4 stream.
+	@handler UploadContent
+	put /uploads/:id/content (UploadRequest) returns (UploadResponse)
+}

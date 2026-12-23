@@ -41,6 +41,7 @@ import com.touchvideo.app.account.AccountState
 import com.touchvideo.app.account.AccountViewModel
 import com.touchvideo.app.account.Operation
 import com.touchvideo.app.account.Page
+import com.touchvideo.app.video.UploadViewModel
 
 internal val Ink = Color(0xFF211E38)
 internal val Purple = Color(0xFF6145D7)
@@ -49,7 +50,7 @@ internal val Soft = Color(0xFFF6F5FC)
 private val Palette = lightColorScheme(primary = Purple, onSurface = Ink, background = Color.White)
 
 @Composable
-internal fun AccountScreen(model: AccountViewModel) {
+internal fun AccountScreen(model: AccountViewModel, uploads: UploadViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val page = state.page
     val editing = page == Page.RESET || page == Page.SET
@@ -59,6 +60,10 @@ internal fun AccountScreen(model: AccountViewModel) {
     }
     MaterialTheme(colorScheme = Palette) {
         Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopCenter) {
+            if (page == Page.UPLOAD) {
+                UploadScreen(requireNotNull(state.user), uploads, model)
+                return@Box
+            }
             key(page) {
                 Column(
                     Modifier.widthIn(max = 500.dp).fillMaxWidth()
@@ -282,6 +287,8 @@ private fun Profile(state: AccountState, model: AccountViewModel) {
         }
     }
     Spacer(Modifier.height(28.dp))
+    ActionButton("上传视频", enabled, false) { model.navigate(Page.UPLOAD) }
+    Spacer(Modifier.height(12.dp))
     SchoolEntry(user, enabled) { model.navigate(Page.SCHOOL) }
     Spacer(Modifier.height(12.dp))
     Surface(

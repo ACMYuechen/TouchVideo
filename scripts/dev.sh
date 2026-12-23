@@ -150,8 +150,11 @@ run_tests() (
 
   start_test
   tdc run --rm --no-deps -e TOUCHVIDEO_TEST_ENV=1 -e TOUCHVIDEO_API_URL=http://api:8080 \
+    -e TOUCHVIDEO_SLOW_UPLOAD="${TOUCHVIDEO_SLOW_UPLOAD:-0}" \
     api go test -tags integration -count=1 ./...
-  local users_before
+  local users_before video_key
+  video_key=$(sql 'SELECT storage_key FROM videos ORDER BY id LIMIT 1')
+  [[ -n "$video_key" ]]
   users_before=$(sql 'SELECT COUNT(*) FROM users')
   [[ "$users_before" -gt 0 ]]
   tdc run --rm --no-deps api touchvideo-migrate
@@ -185,6 +188,8 @@ run_tests() (
   [[ "$(sql 'SELECT COUNT(*) FROM users')" == "$users_before" ]]
   [[ "$(sql 'SELECT value FROM foundation_smoke WHERE id = 1')" == preserved ]]
   [[ "$(redis_cli GET foundation:smoke)" == preserved ]]
+  [[ "$(sql 'SELECT storage_key FROM videos ORDER BY id LIMIT 1')" == "$video_key" ]]
+  tdc exec -T api test -s "/var/lib/touchvideo/videos/$video_key"
 
   local migration_error
   if migration_error=$(tdc run --rm --no-deps -e MYSQL_PASSWORD= api touchvideo-migrate 2>&1); then

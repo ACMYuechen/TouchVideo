@@ -60,6 +60,11 @@ func run(path string) error {
 			return err
 		}
 	}
+	stop, err := ctx.Video.Start()
+	if err != nil {
+		return err
+	}
+	defer stop()
 	server.Use(middleware.RequestID)
 	handler.RegisterHandlers(server, ctx)
 

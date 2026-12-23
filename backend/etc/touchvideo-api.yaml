@@ -3,6 +3,7 @@ Host: 0.0.0.0
 Port: 8080
 Mode: dev
 Timeout: 5000
+UploadDir: /var/lib/touchvideo/videos
 Middlewares:
   Log: false
 Log:
