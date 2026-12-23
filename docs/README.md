@@ -6,7 +6,7 @@
 | --- | --- |
 | 项目面向谁、首版做什么 | [项目简报](product/brief.md) |
 | 某个功能的规则与验收条件 | [MVP 需求](product/mvp.md) |
-| 这一步准备开发什么、怎么完成 | [Android 选校与账号校园归属](delivery/records/2026-12-22-campus-selection.md) · [全部开发步骤](delivery/records/) |
+| 这一步准备开发什么、怎么完成 | [Android 视频选择与上传](delivery/records/2026-12-22-video-upload.md) · [全部开发步骤](delivery/records/) |
 | 已有能力、代码入口和后续工作 | [工程基础](delivery/modules/foundation.md) |
 | 启动、配置、开发、检查与排障 | [本地后端开发](engineering/local-development.md) |
 | 为什么采用这些方案 | [关键决策记录](decisions.md) |
