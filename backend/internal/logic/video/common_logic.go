@@ -27,13 +27,14 @@ var (
 
 type CommonLogic struct {
 	uploads             model.UploadsModel
+	videos              model.VideosModel
 	account             *account.CommonLogic
 	dir                 string
 	receiving, decoding chan struct{}
 }
 
-func NewCommonLogic(uploads model.UploadsModel, accounts *account.CommonLogic, dir string) *CommonLogic {
-	return &CommonLogic{uploads: uploads, account: accounts, dir: dir, receiving: make(chan struct{}, 3), decoding: make(chan struct{}, 1)}
+func NewCommonLogic(uploads model.UploadsModel, videos model.VideosModel, accounts *account.CommonLogic, dir string) *CommonLogic {
+	return &CommonLogic{uploads: uploads, videos: videos, account: accounts, dir: dir, receiving: make(chan struct{}, 3), decoding: make(chan struct{}, 1)}
 }
 
 func (l *CommonLogic) owned(ctx context.Context, userID, id uint64) (*model.Uploads, error) {
@@ -47,15 +48,31 @@ func (l *CommonLogic) owned(ctx context.Context, userID, id uint64) (*model.Uplo
 	return u, nil
 }
 
-func item(u *model.Uploads) types.Upload {
+func item(u *model.Uploads, videos map[uint64]model.Videos) types.Upload {
 	data := types.Upload{ID: strconv.FormatUint(u.ID, 10), SchoolID: u.SchoolID, Description: u.Description, SizeBytes: u.SizeBytes, Status: u.Status,
 		ErrorCode: u.ErrorCode, Retryable: u.Status == model.Failed || u.Status == model.Pending, CreatedAt: u.CreatedAt.Unix()}
 	if u.VideoID != 0 {
 		data.VideoID = strconv.FormatUint(u.VideoID, 10)
+		v := videos[u.VideoID]
+		data.VideoStatus = v.Status
+		data.ProcessingError = v.ProcessingError
+		data.ProcessingRetryable = retryable(&v)
 	}
 	return data
 }
 
-func result(ctx context.Context, u *model.Uploads) *types.UploadResponse {
-	return &types.UploadResponse{Code: "OK", Message: "ok", Data: item(u), RequestID: middleware.RequestIDFrom(ctx)}
+func retryable(v *model.Videos) bool {
+	return v.Status == model.ProcessingFailed && v.ProcessingError != missingSource
+}
+
+func (l *CommonLogic) result(ctx context.Context, u *model.Uploads) (*types.UploadResponse, error) {
+	var videos map[uint64]model.Videos
+	if u.VideoID != 0 {
+		var err error
+		videos, err = l.videos.ForOwner(ctx, u.UserID, []uint64{u.VideoID})
+		if err != nil {
+			return nil, accountmodel.ErrDependency
+		}
+	}
+	return &types.UploadResponse{Code: "OK", Message: "ok", Data: item(u, videos), RequestID: middleware.RequestIDFrom(ctx)}, nil
 }

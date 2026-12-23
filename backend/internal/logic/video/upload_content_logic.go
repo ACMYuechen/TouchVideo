@@ -49,7 +49,7 @@ func (l *UploadContentLogic) UploadContent(req *types.UploadRequest, body io.Rea
 		return nil, err
 	}
 	if u.Status != model.Pending && u.Status != model.Failed {
-		return result(l.ctx, u), nil
+		return l.result(l.ctx, u)
 	}
 	if !l.account.HasSchool(user, u.SchoolID) {
 		return nil, accountmodel.ErrSchoolUnavailable
@@ -79,9 +79,14 @@ func (l *UploadContentLogic) UploadContent(req *types.UploadRequest, body io.Rea
 	n, err := l.save(u, user, body, token, tmp, key)
 	if err == nil {
 		l.Infof("upload=%d bytes=%d elapsed=%s completed", u.ID, n, time.Since(start))
-		return result(l.ctx, u), nil
+		return l.result(l.ctx, u)
 	}
 
+	// The client may disconnect after sending the last byte, during probing or SQL.
+	// Fail below is conditional on owning the active attempt, even on commit ambiguity.
+	if errors.Is(l.ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
+		err = errInterrupted
+	}
 	code, retry := failure(err)
 	l.Infof("upload=%d bytes=%d elapsed=%s code=%s", u.ID, n, time.Since(start), code)
 	// Even a disconnect must release the slot. If commit outcome is unknown,

@@ -69,7 +69,7 @@ func TestMedia(t *testing.T) {
 	if _, err := validateProbe([]byte(`{"format":{"duration":"1","tags":{"major_brand":"isom"}},"streams":[]}`)); err != errMedia {
 		t.Fatal("accepted empty media")
 	}
-	c := NewCommonLogic(nil, nil, t.TempDir())
+	c := NewCommonLogic(nil, nil, nil, t.TempDir())
 	c.decoding <- struct{}{}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancel()
@@ -103,7 +103,7 @@ func TestOrphanCleanup(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c := NewCommonLogic(store, nil, dir)
+	c := NewCommonLogic(store, nil, nil, dir)
 	if err := c.sweep(t.Context(), false); err != nil {
 		t.Fatal(err)
 	}

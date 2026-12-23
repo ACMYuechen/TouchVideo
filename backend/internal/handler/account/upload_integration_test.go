@@ -218,6 +218,9 @@ func TestVideoUpload(t *testing.T) {
 	if err != nil || len(matches) != 0 {
 		t.Fatalf("orphan after rollback: %d", len(matches))
 	}
+	if retry := f.upload("GET", path, a, nil, 200, "OK"); retry.ErrorCode != "DEPENDENCY_UNAVAILABLE" || !retry.Retryable {
+		t.Fatal("database failure misclassified as a client disconnect")
+	}
 	done := f.upload("PUT", path+"/content", a, stream(), 200, "OK")
 	if done.Status != "completed" || done.VideoID == "" || done.Retryable {
 		t.Fatal("missing committed video")
@@ -229,8 +232,9 @@ func TestVideoUpload(t *testing.T) {
 	if last := f.uploads(a, bad.ID); len(last) != 1 || last[0].VideoID != done.VideoID {
 		t.Fatal("bad pagination")
 	}
+	f.checkPreview(done, a, b, c)
 	var videos []videomodel.Videos
-	if err = f.DB.Where("upload_id = ?", u.ID).Find(&videos).Error; err != nil || len(videos) != 1 || videos[0].Status != "pending_processing" || videos[0].DurationMS != 60000 {
+	if err = f.DB.Where("upload_id = ?", u.ID).Find(&videos).Error; err != nil || len(videos) != 1 || videos[0].Status != videomodel.PendingReview || videos[0].DurationMS != 60000 {
 		t.Fatal("unexpected stored video")
 	}
 	key := videos[0].StorageKey

@@ -21,14 +21,16 @@ func (l *CommonLogic) Start() (func(), error) {
 			return nil, err
 		}
 	}
-	if err := os.MkdirAll(l.dir, 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(l.dir, "processed"), 0700); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	if err := l.sweep(ctx, true); err != nil {
+	if err := l.maintain(ctx, true); err != nil {
 		cancel()
 		return nil, err
 	}
+	workerDone := make(chan struct{})
+	go func() { defer close(workerDone); l.worker(ctx) }()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -39,13 +41,13 @@ func (l *CommonLogic) Start() (func(), error) {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				if err := l.sweep(ctx, false); err != nil {
+				if err := l.maintain(ctx, false); err != nil {
 					logx.Error("upload cleanup failed")
 				}
 			}
 		}
 	}()
-	return func() { cancel(); <-done }, nil
+	return func() { cancel(); <-done; <-workerDone }, nil
 }
 
 func (l *CommonLogic) sweep(ctx context.Context, startup bool) error {
@@ -82,4 +84,11 @@ func (l *CommonLogic) sweep(ctx context.Context, startup bool) error {
 		}
 	}
 	return nil
+}
+
+func (l *CommonLogic) maintain(ctx context.Context, startup bool) error {
+	if err := l.sweep(ctx, startup); err != nil {
+		return err
+	}
+	return l.sweepProcessed(ctx, startup)
 }

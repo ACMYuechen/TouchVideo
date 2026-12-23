@@ -36,7 +36,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations) uploads.cancelTransfer()
+        if (!isChangingConfigurations) {
+            uploads.closePlayer()
+            uploads.cancelTransfer()
+        }
         super.onStop()
     }
 

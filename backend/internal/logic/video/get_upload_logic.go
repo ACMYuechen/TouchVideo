@@ -34,5 +34,5 @@ func (l *GetUploadLogic) GetUpload(req *types.UploadRequest) (*types.UploadRespo
 	if err != nil {
 		return nil, err
 	}
-	return result(l.ctx, u), nil
+	return l.result(l.ctx, u)
 }

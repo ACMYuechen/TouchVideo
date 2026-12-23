@@ -13,6 +13,11 @@ var (
 )
 
 const (
+	PendingProcessing = "pending_processing"
+	Processing        = "processing"
+	PendingReview     = "pending_review"
+	ProcessingFailed  = "processing_failed"
+
 	Pending   = "pending"
 	Uploading = "uploading"
 	Verifying = "verifying"

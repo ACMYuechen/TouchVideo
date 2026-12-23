@@ -7,17 +7,20 @@ import com.touchvideo.app.account.Envelope
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import okio.BufferedSink
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.HEAD
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -40,9 +43,14 @@ internal data class Upload(
     @SerializedName("error_code") val errorCode: String?,
     @SerializedName("video_id") val videoId: String?,
     val retryable: Boolean,
+    @SerializedName("video_status") val videoStatus: String? = null,
+    @SerializedName("processing_error") val processingError: String? = null,
+    @SerializedName("processing_retryable") val processingRetryable: Boolean = false,
 ) {
     val description get() = text.orEmpty()
     val complete get() = status == "completed" && !videoId.isNullOrBlank()
+    val canPlay get() = complete && videoStatus == "pending_review"
+    val canReprocess get() = complete && videoStatus == "processing_failed" && processingRetryable
     val waiting get() = status == "uploading" || status == "verifying"
     val canSend get() = retryable && (status == "pending" || status == "failed")
 }
@@ -72,6 +80,25 @@ internal interface UploadApi {
         @Header("Authorization") bearer: String,
         @Query("before") before: String?,
     ): Response<Envelope<UploadList>>
+
+    @POST("videos/{id}/retry")
+    suspend fun retryProcessing(
+        @Header("Authorization") bearer: String,
+        @Path("id") videoId: String,
+    ): Response<Envelope<Upload>>
+
+    @Streaming
+    @GET("videos/{id}/cover")
+    suspend fun cover(
+        @Header("Authorization") bearer: String,
+        @Path("id") videoId: String,
+    ): Response<ResponseBody>
+
+    @HEAD("videos/{id}/playback")
+    suspend fun playback(
+        @Header("Authorization") bearer: String,
+        @Path("id") videoId: String,
+    ): Response<Void>
 
     @PUT("uploads/{id}/content")
     suspend fun send(

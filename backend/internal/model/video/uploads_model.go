@@ -119,7 +119,7 @@ func (m *customUploadsModel) Fail(ctx context.Context, u *Uploads, code string, 
 }
 
 func (m *customUploadsModel) Complete(ctx context.Context, u *Uploads, user account.Users, key string, duration int64) error {
-	v := Videos{UploadID: u.ID, UserID: u.UserID, SchoolID: u.SchoolID, Description: u.Description, StorageKey: key, DurationMS: duration, Status: "pending_processing"}
+	v := Videos{UploadID: u.ID, UserID: u.UserID, SchoolID: u.SchoolID, Description: u.Description, StorageKey: key, DurationMS: duration, Status: PendingProcessing}
 	err := m.conn.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var current account.Users
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&current, u.UserID).Error; err != nil {

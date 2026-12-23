@@ -103,20 +103,27 @@ type UploadRequest struct {
 	ID uint64 `path:"id"`
 }
 
+type VideoRequest struct {
+	ID uint64 `path:"id"`
+}
+
 type ListUploadsRequest struct {
 	Before uint64 `form:"before,optional"`
 }
 
 type Upload struct {
-	ID          string `json:"id"`
-	SchoolID    string `json:"school_id"`
-	Description string `json:"description"`
-	SizeBytes   int64  `json:"size_bytes"`
-	Status      string `json:"status"`
-	ErrorCode   string `json:"error_code"`
-	Retryable   bool   `json:"retryable"`
-	VideoID     string `json:"video_id"`
-	CreatedAt   int64  `json:"created_at"`
+	ID                  string `json:"id"`
+	SchoolID            string `json:"school_id"`
+	Description         string `json:"description"`
+	SizeBytes           int64  `json:"size_bytes"`
+	Status              string `json:"status"`
+	ErrorCode           string `json:"error_code"`
+	Retryable           bool   `json:"retryable"`
+	VideoID             string `json:"video_id"`
+	VideoStatus         string `json:"video_status"`
+	ProcessingError     string `json:"processing_error"`
+	ProcessingRetryable bool   `json:"processing_retryable"`
+	CreatedAt           int64  `json:"created_at"`
 }
 
 type UploadResponse struct {

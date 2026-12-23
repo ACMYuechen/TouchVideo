@@ -19,7 +19,7 @@ import java.io.InputStream
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 
-internal enum class UploadStep { READING, CHECKING, PREPARING, SENDING, CONFIRMING, LISTING }
+internal enum class UploadStep { READING, CHECKING, PREPARING, SENDING, CONFIRMING, LISTING, PLAYBACK, REPROCESSING }
 
 internal data class UploadState(
     val owner: User? = null,
@@ -29,6 +29,8 @@ internal data class UploadState(
     val step: UploadStep? = null,
     val percent: Int = 0,
     val task: Upload? = null,
+    val playback: Playback? = null,
+    val revision: Int = 0,
     val items: List<Upload> = emptyList(),
     val cursor: String? = null,
     val error: String? = null,
@@ -101,7 +103,7 @@ internal class UploadViewModel(private val repo: UploadRepository) : ViewModel()
         val cursor = ui.cursor ?: return
         run(UploadStep.LISTING) {
             val next = repo.list(cursor)
-            ui = ui.copy(items = ui.items + next.items, cursor = next.cursor)
+            ui = ui.copy(items = (ui.items + next.items).distinctBy { it.id }, cursor = next.cursor)
         }
     }
 
@@ -111,7 +113,48 @@ internal class UploadViewModel(private val repo: UploadRepository) : ViewModel()
             updateTask(repo.status(requireNotNull(ui.owner).id, draft))
         }
         val first = repo.list(null)
-        ui = ui.copy(items = first.items, cursor = first.cursor)
+        ui = ui.copy(items = first.items, cursor = first.cursor, revision = ui.revision + 1)
+    }
+
+    fun retryProcessing(item: Upload) {
+        if (!item.canReprocess || item !in ui.items) return
+        run(UploadStep.REPROCESSING) {
+            val updated = repo.retryProcessing(item)
+            ui = ui.copy(items = ui.items.map { if (it.id == updated.id) updated else it })
+        }
+    }
+
+    suspend fun cover(item: Upload): ByteArray? {
+        val owner = ui.owner ?: return null
+        if (!item.canPlay || item !in ui.items) return null
+        return try {
+            repo.cover(item)
+        } catch (e: AccountError) {
+            if (e.code == "UNAUTHENTICATED" && ui.owner == owner) ui = ui.copy(error = e.code)
+            null
+        } catch (_: IOException) {
+            null
+        } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: ProviderException) {
+            null
+        }
+    }
+
+    fun play(item: Upload) {
+        if (!item.canPlay || item !in ui.items) return
+        run(UploadStep.PLAYBACK) {
+            val playback = repo.playback(item)
+            ui = ui.copy(playback = playback)
+        }
+    }
+
+    fun closePlayer() {
+        if (ui.step == UploadStep.PLAYBACK) {
+            work?.cancel()
+            ui = ui.copy(step = null)
+        }
+        if (ui.playback != null) ui = ui.copy(playback = null)
     }
 
     fun submit() {
@@ -151,7 +194,7 @@ internal class UploadViewModel(private val repo: UploadRepository) : ViewModel()
             repo.drafts.remove(requireNotNull(ui.owner).id)
             ui = ui.copy(
                 draft = null, preview = null, task = null, description = "", percent = 0,
-                notice = if (task.complete) "已上传，待处理" else null,
+                notice = if (task.complete) "上传成功，可在「我的上传」查看进度" else null,
                 error = if (!task.complete) task.errorCode ?: "INVALID_VIDEO" else null,
             )
         }

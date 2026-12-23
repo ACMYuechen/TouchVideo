@@ -157,6 +157,9 @@ type (
 	UploadRequest {
 		ID uint64 `path:"id"`
 	}
+	VideoRequest {
+        ID uint64 `path:"id"`
+    }
 	ListUploadsRequest {
 		Before uint64 `form:"before,optional"`
 	}
@@ -169,6 +172,9 @@ type (
 		ErrorCode string `json:"error_code"`
 		Retryable bool `json:"retryable"`
 		VideoID string `json:"video_id"`
+		VideoStatus string `json:"video_status"`
+		ProcessingError string `json:"processing_error"`
+		ProcessingRetryable bool `json:"processing_retryable"`
 		CreatedAt int64 `json:"created_at"`
 	}
 	UploadResponse {
@@ -203,6 +209,20 @@ service touchvideo-api {
 
 	@handler GetUpload
 	get /uploads/:id (UploadRequest) returns (UploadResponse)
+
+	@handler RetryProcessing
+	post /videos/:id/retry (VideoRequest) returns (UploadResponse)
+
+	// Author only. Binary JPEG.
+	@handler VideoCover
+	get /videos/:id/cover (VideoRequest)
+
+	// Author only. Streaming MP4 with byte ranges.
+	@handler VideoPlayback
+	get /videos/:id/playback (VideoRequest)
+
+	@handler VideoPlaybackHead
+	head /videos/:id/playback (VideoRequest)
 }
 
 @server (

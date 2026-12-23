@@ -54,7 +54,7 @@ func NewWithSender(c config.Config, sender account.Sender) (*ServiceContext, err
 		_ = s.Close()
 		return nil, err
 	}
-	s.Video = video.NewCommonLogic(videomodel.NewUploadsModel(db), s.Account, c.UploadDir)
+	s.Video = video.NewCommonLogic(videomodel.NewUploadsModel(db), videomodel.NewVideosModel(db), s.Account, c.UploadDir)
 	s.Session = middleware.NewSessionMiddleware(s.Account.Authenticate).Handle
 	return s, nil
 }

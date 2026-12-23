@@ -36,13 +36,23 @@ func (l *ListUploadsLogic) ListUploads(req *types.ListUploadsRequest) (*types.Up
 	if err != nil {
 		return nil, accountmodel.ErrDependency
 	}
+	var ids []uint64
+	for _, row := range rows {
+		if row.VideoID != 0 {
+			ids = append(ids, row.VideoID)
+		}
+	}
+	videos, err := l.videos.ForOwner(l.ctx, user.ID, ids)
+	if err != nil {
+		return nil, accountmodel.ErrDependency
+	}
 	data := types.UploadList{Items: make([]types.Upload, 0, len(rows))}
 	for i := range rows {
 		if i == page {
 			data.NextCursor = data.Items[i-1].ID
 			break
 		}
-		data.Items = append(data.Items, item(&rows[i]))
+		data.Items = append(data.Items, item(&rows[i], videos))
 	}
 	return &types.UploadListResponse{Code: "OK", Message: "ok", Data: data, RequestID: middleware.RequestIDFrom(l.ctx)}, nil
 }

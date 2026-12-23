@@ -35,6 +35,7 @@ class UploadTest {
     }
     private val pending = """{"id":"1","school_id":"lake","status":"pending","size_bytes":3,"retryable":true,"description":""}"""
     private val completed = """{"id":"1","school_id":"lake","status":"completed","size_bytes":3,"video_id":"8","description":""}"""
+    private val ready = completed.dropLast(1) + ""","video_status":"pending_review"}"""
     private val list = """{"items":[]}"""
 
     @Before fun setup() = Dispatchers.setMain(Dispatchers.Unconfined)
@@ -50,6 +51,79 @@ class UploadTest {
         store.pick("7", "lake", previous) { text.byteInputStream() }
 
     private suspend fun UploadViewModel.idle() = withTimeout(5000) { state.first { it.owner != null && !it.busy } }
+
+    @Test fun reprocessOnlyFailedVideoWithoutResendingDraft() = runBlocking {
+        val failed = completed.dropLast(1) +
+            ""","video_status":"processing_failed","processing_error":"TRANSCODE_FAILED","processing_retryable":true}"""
+        reply("""{"items":[$failed]}""")
+        val vm = UploadViewModel(repo)
+        vm.open(owner)
+        val item = vm.idle().items.single()
+        assertTrue(item.complete && item.canReprocess)
+        assertFalse(item.canSend || item.canPlay)
+        assertEquals("TRANSCODE_FAILED", item.processingError)
+        vm.play(item)
+        assertNull(vm.cover(item))
+        reply(completed.dropLast(1) + ""","video_status":"pending_processing"}""")
+        vm.retryProcessing(item)
+        vm.retryProcessing(item)
+        val pendingVideo = vm.idle().items.single()
+        assertEquals("pending_processing", pendingVideo.videoStatus)
+        assertFalse(pendingVideo.canReprocess || pendingVideo.canPlay)
+        assertNull(pendingVideo.processingError)
+        assertEquals(2, server.requestCount)
+        assertEquals("GET", server.takeRequest().method)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/videos/8/retry", request.path)
+        assertEquals("Bearer test", request.getHeader("Authorization"))
+    }
+
+    @Test fun previewUsesAuthenticatedRequestsAndClearsOnAccountChange() = runBlocking {
+        reply("""{"items":[$ready]}""")
+        val vm = UploadViewModel(repo)
+        vm.open(owner)
+        val item = vm.idle().items.single()
+        assertTrue(item.canPlay)
+        assertNull(vm.state.value.preview)
+        server.enqueue(MockResponse().setHeader("Content-Type", "image/jpeg").setBody("jpg"))
+        assertArrayEquals("jpg".toByteArray(), vm.cover(item))
+        server.enqueue(MockResponse().setHeader("Content-Type", "video/mp4"))
+        vm.play(item)
+        val playback = requireNotNull(vm.idle().playback)
+        assertEquals(server.url("/api/v1/videos/8/playback").toString(), playback.url)
+        assertEquals("Bearer test", playback.authorization)
+        val calls = List(3) { requireNotNull(server.takeRequest(1, TimeUnit.SECONDS)) }
+        assertEquals(listOf("GET", "GET", "HEAD"), calls.map { it.method })
+        assertEquals("/api/v1/videos/8/cover", calls[1].path)
+        assertEquals("/api/v1/videos/8/playback", calls[2].path)
+        calls.forEach { assertEquals("Bearer test", it.getHeader("Authorization")) }
+        reply(list)
+        vm.open(owner.copy(id = "9"))
+        val next = vm.idle()
+        assertNull(next.playback)
+        assertTrue(next.items.isEmpty())
+        vm.play(item)
+        assertNull(vm.cover(item))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test fun previewClosesOnStopAndRejectsExpiredSession() = runBlocking {
+        reply("""{"items":[$ready]}""")
+        val vm = UploadViewModel(repo)
+        vm.open(owner)
+        val item = vm.idle().items.single()
+        server.enqueue(MockResponse().setHeader("Content-Type", "video/mp4"))
+        vm.play(item)
+        assertNotNull(vm.idle().playback)
+        vm.closePlayer()
+        assertNull(vm.state.value.playback)
+        server.enqueue(MockResponse().setResponseCode(401))
+        vm.play(item)
+        val state = vm.idle()
+        assertEquals("UNAUTHENTICATED", state.error)
+        assertNull(state.playback)
+    }
 
     @Test fun draftSurvivesMissingFileAndIsIsolatedByOwner() = runBlocking {
         val draft = pick().copy(submitted = true, taskId = "1")

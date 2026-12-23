@@ -55,7 +55,7 @@ func (l *CreateUploadLogic) CreateUpload(req *types.CreateUploadRequest) (*types
 	if found.SchoolID != u.SchoolID || found.Description != u.Description || found.SizeBytes != u.SizeBytes || found.SHA256 != u.SHA256 {
 		return nil, &response.Error{Status: 409, Code: "UPLOAD_CONFLICT", Message: "upload parameters changed"}
 	}
-	return result(l.ctx, found), nil
+	return l.result(l.ctx, found)
 }
 
 var validKey = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)

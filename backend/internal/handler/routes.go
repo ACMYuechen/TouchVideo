@@ -16,15 +16,30 @@ import (
 	"github.com/zeromicro/go-zero/rest"
 )
 
+const uploadTimeout = 10 * time.Minute
+
+// A zero route timeout bypasses go-zero's buffering timeout writer for playback.
+// It also disables the shared socket deadlines, so keep the upload window explicitly.
+func NetworkTimeouts(server *http.Server) {
+	server.ReadTimeout = 4 * uploadTimeout / 5
+	server.WriteTimeout = 11 * uploadTimeout / 10
+}
+
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(rest.WithMiddlewares([]rest.Middleware{serverCtx.Session},
+		rest.Route{Method: http.MethodPost, Path: "/videos/:id/retry", Handler: video.RetryProcessingHandler(serverCtx)},
+		rest.Route{Method: http.MethodGet, Path: "/videos/:id/cover", Handler: video.VideoCoverHandler(serverCtx)},
 		rest.Route{Method: http.MethodPost, Path: "/uploads", Handler: video.CreateUploadHandler(serverCtx)},
 		rest.Route{Method: http.MethodGet, Path: "/uploads", Handler: video.ListUploadsHandler(serverCtx)},
 		rest.Route{Method: http.MethodGet, Path: "/uploads/:id", Handler: video.GetUploadHandler(serverCtx)},
 	), rest.WithPrefix("/api/v1"))
 	server.AddRoutes(rest.WithMiddlewares([]rest.Middleware{serverCtx.Session},
 		rest.Route{Method: http.MethodPut, Path: "/uploads/:id/content", Handler: video.UploadContentHandler(serverCtx)},
-	), rest.WithPrefix("/api/v1"), rest.WithMaxBytes(videologic.MaxBytes), rest.WithTimeout(10*time.Minute))
+	), rest.WithPrefix("/api/v1"), rest.WithMaxBytes(videologic.MaxBytes), rest.WithTimeout(uploadTimeout))
+	server.AddRoutes(rest.WithMiddlewares([]rest.Middleware{serverCtx.Session},
+		rest.Route{Method: http.MethodGet, Path: "/videos/:id/playback", Handler: video.VideoPlaybackHandler(serverCtx)},
+		rest.Route{Method: http.MethodHead, Path: "/videos/:id/playback", Handler: video.VideoPlaybackHandler(serverCtx)},
+	), rest.WithPrefix("/api/v1"), rest.WithTimeout(0))
 
 	server.AddRoutes(
 		[]rest.Route{

@@ -7,9 +7,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -30,14 +29,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.touchvideo.app.account.AccountViewModel
 import com.touchvideo.app.account.Page
 import com.touchvideo.app.account.User
-import com.touchvideo.app.video.Upload
 import com.touchvideo.app.video.UploadState
 import com.touchvideo.app.video.UploadStep
 import com.touchvideo.app.video.UploadViewModel
 import java.io.File
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun UploadScreen(user: User, model: UploadViewModel, account: AccountViewModel) {
@@ -60,11 +55,34 @@ internal fun UploadScreen(user: User, model: UploadViewModel, account: AccountVi
             account.sessionExpired()
         }
     }
-    Column(
-        Modifier.widthIn(max = 500.dp).fillMaxWidth().systemBarsPadding().imePadding()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp),
+    state.playback?.let { AuthorPlayer(it, model::closePlayer) }
+    LazyColumn(
+        modifier = Modifier.widthIn(max = 500.dp).fillMaxSize().systemBarsPadding().imePadding(),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item {
+            UploadForm(user, state, model, account, back, pick)
+        }
+        items(state.items, key = { it.id }) { item ->
+            UploadRow(item, state, model)
+        }
+        if (!state.cursor.isNullOrEmpty()) {
+            item { TextButton(model::more, enabled = !state.busy) { Text("加载更早的记录") } }
+        }
+    }
+}
+
+@Composable
+private fun UploadForm(
+    user: User,
+    state: UploadState,
+    model: UploadViewModel,
+    account: AccountViewModel,
+    back: () -> Unit,
+    pick: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回")
@@ -94,7 +112,7 @@ internal fun UploadScreen(user: User, model: UploadViewModel, account: AccountVi
             }
         }
         state.notice?.let { Text(it, color = Purple) }
-        state.error?.let { Text(problem(it), color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(uploadProblem(it), color = MaterialTheme.colorScheme.error) }
         HorizontalDivider(color = Soft, thickness = 2.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("我的上传", Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -105,20 +123,15 @@ internal fun UploadScreen(user: User, model: UploadViewModel, account: AccountVi
         if (state.items.isEmpty() && !state.busy && state.error == null) {
             Text("暂无上传记录", color = Muted, fontSize = 14.sp)
         }
-        state.items.forEach { item -> UploadRow(item) }
-        if (!state.cursor.isNullOrEmpty()) {
-            TextButton(model::more, enabled = !state.busy) { Text("加载更早的记录") }
-        }
-        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
 private fun Editor(state: UploadState, model: UploadViewModel, pick: () -> Unit) {
     val draft = requireNotNull(state.draft)
-    if (state.preview != null) {
+    if (state.preview != null && state.playback == null) {
         key(state.preview) { Preview(state.preview) }
-    } else {
+    } else if (state.preview == null) {
         Text("本地副本已丢失，请重新选择原视频。选择不同视频将开始新任务。", color = Muted)
     }
     val text = state.description
@@ -202,33 +215,10 @@ private fun Preview(file: File) {
     }
 }
 
-private val dateFormat = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault())
-
-@Composable
-private fun UploadRow(item: Upload) {
-    val status = when {
-        item.complete -> "已上传，待处理"
-        item.waiting -> if (item.status == "verifying") "校验中" else "接收中"
-        item.status == "pending" -> "待上传"
-        item.status == "failed" -> "上传中断"
-        else -> "未通过"
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                item.description.ifBlank { "视频 #${item.id}" },
-                Modifier.weight(1f).padding(end = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = Ink, fontWeight = FontWeight.Medium,
-            )
-            Text(status, fontSize = 13.sp, color = if (item.complete) Purple else Muted)
-        }
-        val size = "%.1f MiB".format(item.size / 1048576.0)
-        Text("${dateFormat.format(Instant.ofEpochSecond(item.createdAt))}   ·   $size", color = Muted, fontSize = 13.sp)
-        if (!item.errorCode.isNullOrBlank()) Text(problem(item.errorCode), color = Muted, fontSize = 13.sp)
-    }
-}
-
-private fun problem(code: String) = when (code) {
+internal fun uploadProblem(code: String) = when (code) {
+    "PREVIEW_UNAVAILABLE" -> "暂时无法预览，请刷新后重试"
+    "PROCESSING_UNAVAILABLE" -> "暂时无法重新处理，请刷新后重试"
+    "SOURCE_MISSING" -> "原视频不可用，请重新上传"
     "FILE_ACCESS" -> "无法读取视频，请重新选择"
     "LOCAL_STORAGE" -> "无法保存视频，请检查手机剩余空间"
     "VIDEO_TOO_LARGE" -> "视频超过 100 MiB，请更换文件"

@@ -79,8 +79,16 @@ func (l *CommonLogic) inspect(ctx context.Context, path string) (int64, error) {
 	case <-ctx.Done():
 		return 0, errTimeout
 	}
+	return checkMedia(ctx, path)
+}
+
+func mediaInput(path string) []string {
 	// Pin the demuxer and disable external references. Never pass user filenames or URLs.
-	args := []string{"-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0", "-max_streams", "4", "-max_pixels", "8847360", "-threads", "1", "-i", path}
+	return []string{"-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0", "-max_streams", "4", "-max_pixels", "8847360", "-threads", "1", "-i", path}
+}
+
+func checkMedia(ctx context.Context, path string) (int64, error) {
+	args := mediaInput(path)
 	data, err := mediaCommand(ctx, "ffprobe", append(args, "-show_entries", "format=duration:format_tags=major_brand:stream=codec_type,codec_name,width,height,duration", "-of", "json")...).Output()
 	if err != nil {
 		return 0, mediaError(ctx, err)

@@ -69,6 +69,6 @@ func run(path string) error {
 	handler.RegisterHandlers(server, ctx)
 
 	logx.Infof("starting API at %s:%d", c.Host, c.Port)
-	server.Start()
+	server.StartWithOpts(handler.NetworkTimeouts)
 	return nil
 }

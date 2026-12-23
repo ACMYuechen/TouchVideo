@@ -66,9 +66,11 @@ curl -i -H 'X-Request-ID: local-check' http://127.0.0.1:8080/readyz
 
 在「我的账号 → 上传视频」选择一段 [符合本地规则的 MP4](../delivery/records/2026-12-22-video-upload.md#本地上传规则)，预览、填写描述并确认学校。上传期间保持在前台。进度到 100% 后等待服务端确认，再到「我的上传」刷新。中断后重新进入上传页，客户端会按账号查原任务，允许重试时从头发送。
 
-API 镜像内置 FFprobe 和 FFmpeg。MySQL 的 `uploads` 记录任务，`videos` 记录待处理作品。原件存放在 Compose 的 `video_data` 卷，容器路径为 `/var/lib/touchvideo/videos`，没有公开下载地址。保留卷重建容器会保留已完成的原件。当前按单个 API 实例运行，启动时会回收上次进程中断的写入。
+**首次升级执行 `make up` 后，已有待处理作品也会自动转码。** 当前只运行一个 API 实例，启动时回收中断的任务，使用镜像内置的 FFprobe 和 FFmpeg 逐条处理。上传完成后在「我的上传」点「刷新」。待审核作品仅作者能点开预览，可暂停、拖动进度。处理失败时按提示重新处理，原件缺失时需要重新上传。
 
-`make test` 使用隔离卷验证上传和容器重建。可用 `TOUCHVIDEO_SLOW_UPLOAD=1 make test` 追加 100 MiB、2 Mbit/s 的上传测试，约多用 7 分钟。
+MySQL 的 `uploads` 记录上传结果，`videos` 记录处理状态。原件存放在 `video_data` 卷的 `/var/lib/touchvideo/videos`，成片和封面在其 `processed/` 子目录。保留卷重建容器会保留这些文件。转码前要求卷上至少有 96 MiB 可用空间。
+
+`make test` 使用隔离卷验证上传、处理重试、预览权限、分段读取和重建容器后的文件保留。可用 `TOUCHVIDEO_SLOW_UPLOAD=1 make test` 追加 100 MiB、2 Mbit/s 的上传测试，约多用 7 分钟。
 
 ## 开发命令
 
@@ -140,7 +142,7 @@ MySQL 官方镜像的初始化环境变量只在空数据目录上创建库和�
 - 镜像或依赖下载失败：检查开发机和 Docker 引擎的网络/代理；修复后重新执行命令，失败不会标记为启动成功。
 - 数据库连接失败：通过 `make logs` 检查具体依赖，核对 `.env` 与已有数据库账号。Go 在容器内使用 `mysql:3306` 和 `redis:6379`。
 - 就绪检查失败：`make ps` 查看容器健康状态，`make logs` 查看诊断；运行期间停止数据服务会使 `/readyz` 返回 503，`/healthz` 仍可返回 200。
-- 停止与恢复：`make down` 保留 MySQL、Redis 和视频原件的命名卷；再次 `make up` 使用原数据。Redis 启用 AOF 持久化。
+- 停止与恢复：`make down` 保留 MySQL、Redis 和视频文件的命名卷；再次 `make up` 使用原数据。Redis 启用 AOF 持久化。
 - 复制到其他主机：准备 Docker/Compose、Make、Bash，获取仓库并准备目标开发配置，再执行 `make up`。使用兼容 CPU 架构的镜像，已有数据通过独立备份恢复迁移。
 
 复现验证可以使用新的检出目录和独立项目名，例如 `COMPOSE_PROJECT_NAME=touchvideo-repro API_PORT=18080 make up`。这会创建单独的开发容器和数据卷；常规 `make down` 也需要指定相同项目名。实际服务器部署、离线分发和生产数据迁移在后续阶段验证。

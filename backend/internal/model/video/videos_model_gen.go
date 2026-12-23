@@ -28,16 +28,18 @@ type (
 	}
 
 	Videos struct {
-		ID          uint64    `json:"id" gorm:"column:id;primaryKey"`
-		UploadID    uint64    `json:"upload_id" gorm:"column:upload_id;not null;uniqueIndex:ux_video_upload"`
-		UserID      uint64    `json:"user_id" gorm:"column:user_id;not null"`
-		SchoolID    string    `json:"school_id" gorm:"column:school_id;size:32;not null"`
-		Description string    `json:"description" gorm:"column:description;size:100;not null"`
-		StorageKey  string    `json:"storage_key" gorm:"column:storage_key;size:64;not null;uniqueIndex:ux_video_storage"`
-		DurationMS  int64     `json:"duration_ms" gorm:"column:duration_ms;not null"`
-		Status      string    `json:"status" gorm:"column:status;size:24;not null"`
-		CreatedAt   time.Time `json:"created_at" gorm:"column:created_at"`
-		UpdatedAt   time.Time `json:"updated_at" gorm:"column:updated_at"`
+		ID              uint64    `json:"id" gorm:"column:id;primaryKey"`
+		UploadID        uint64    `json:"upload_id" gorm:"column:upload_id;not null;uniqueIndex:ux_video_upload"`
+		UserID          uint64    `json:"user_id" gorm:"column:user_id;not null"`
+		SchoolID        string    `json:"school_id" gorm:"column:school_id;size:32;not null"`
+		Description     string    `json:"description" gorm:"column:description;size:100;not null"`
+		StorageKey      string    `json:"storage_key" gorm:"column:storage_key;size:64;not null;uniqueIndex:ux_video_storage"`
+		DurationMS      int64     `json:"duration_ms" gorm:"column:duration_ms;not null"`
+		Status          string    `json:"status" gorm:"column:status;size:24;not null;index:ix_video_processing,priority:1"`
+		ProcessKey      string    `json:"-" gorm:"column:process_key;size:32;not null;default:''"`
+		ProcessingError string    `json:"processing_error" gorm:"column:processing_error;size:48;not null;default:''"`
+		CreatedAt       time.Time `json:"created_at" gorm:"column:created_at"`
+		UpdatedAt       time.Time `json:"updated_at" gorm:"column:updated_at;index:ix_video_processing,priority:2"`
 	}
 )
 
