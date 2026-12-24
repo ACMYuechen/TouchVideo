@@ -1,6 +1,7 @@
 package com.touchvideo.app.ui
 
 import android.graphics.BitmapFactory
+import android.media.MediaPlayer
 import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +28,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.touchvideo.app.video.Playback
 import com.touchvideo.app.video.Upload
 import com.touchvideo.app.video.UploadState
@@ -137,21 +139,43 @@ internal fun AuthorPlayer(playback: Playback, close: () -> Unit) {
 @Composable
 private fun ColumnScope.PlayerContent(playback: Playback, retry: () -> Unit) {
     var view by remember { mutableStateOf<VideoView?>(null) }
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
     var duration by remember { mutableIntStateOf(0) }
-    var position by remember { mutableIntStateOf(0) }
     var drag by remember { mutableStateOf<Float?>(null) }
-    LifecycleStartEffect(playback) {
-        onStopOrDispose {
+    var resumed by remember { mutableStateOf(false) }
+    var seeking by remember { mutableStateOf(false) }
+    // Only save progress and the user's intent. The player and credentials stay out of saved state.
+    var playWhenReady by rememberSaveable { mutableStateOf(true) }
+    var position by rememberSaveable { mutableIntStateOf(0) }
+
+    fun seek(ms: Int) {
+        val media = player ?: return
+        position = ms.coerceIn(0, duration)
+        seeking = true
+        media.seekTo(position.toLong(), MediaPlayer.SEEK_CLOSEST)
+    }
+
+    LifecycleResumeEffect(playback) {
+        resumed = true
+        onPauseOrDispose {
+            resumed = false
             view?.pause()
-            playing = false
         }
     }
-    LaunchedEffect(playing) {
-        while (playing) {
-            position = view?.currentPosition ?: 0
-            delay(250)
+    LaunchedEffect(resumed, player, playWhenReady, seeking, failed) {
+        val video = view ?: return@LaunchedEffect
+        if (!resumed || player == null || failed) return@LaunchedEffect
+        if (!playWhenReady) {
+            video.pause()
+            return@LaunchedEffect
+        }
+        // A new VideoView starts at zero. Wait for the restored seek before polling it.
+        if (seeking) return@LaunchedEffect
+        video.start()
+        while (playWhenReady && !seeking && resumed && !failed) {
+            position = video.currentPosition.coerceIn(0, duration)
+            delay(200)
         }
     }
     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -162,18 +186,23 @@ private fun ColumnScope.PlayerContent(playback: Playback, retry: () -> Unit) {
                 factory = { context ->
                     VideoView(context).apply {
                         view = this
-                        setOnPreparedListener { player ->
-                            duration = player.duration
-                            start()
-                            playing = true
+                        setOnPreparedListener { media ->
+                            duration = media.duration
+                            player = media
+                            media.setOnSeekCompleteListener { seeking = false }
+                            if (position > 0) seek(position)
                         }
-                        setOnErrorListener { _, _, _ -> playing = false; failed = true; true }
-                        setOnCompletionListener { playing = false; position = 0 }
+                        setOnErrorListener { _, _, _ -> failed = true; true }
+                        setOnCompletionListener { playWhenReady = false; position = 0 }
                         setVideoURI(playback.url.toUri(), mapOf("Authorization" to playback.authorization))
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
-                onRelease = { it.stopPlayback() },
+                onRelease = {
+                    player = null
+                    view = null
+                    it.stopPlayback()
+                },
             )
             if (duration == 0) CircularProgressIndicator(color = Color.White)
         }
@@ -181,18 +210,22 @@ private fun ColumnScope.PlayerContent(playback: Playback, retry: () -> Unit) {
     if (!failed && duration > 0) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = {
-                if (playing) view?.pause() else view?.start()
-                playing = !playing
-            }) { Text(if (playing) "暂停" else "播放", color = Color.White) }
+                playWhenReady = !playWhenReady
+            }) { Text(if (playWhenReady) "暂停" else "播放", color = Color.White) }
             Slider(
                 value = drag ?: position.toFloat(), onValueChange = { drag = it },
                 modifier = Modifier.weight(1f), valueRange = 0f..duration.toFloat(),
                 onValueChangeFinished = {
-                    drag?.let { position = it.toInt(); view?.seekTo(position) }
+                    drag?.let { seek(it.toInt()) }
                     drag = null
                 },
             )
-            Text("${(drag?.toInt() ?: position) / 1000} / ${duration / 1000} 秒", color = Color.White, fontSize = 12.sp)
+            Text(playbackTime(drag?.toInt() ?: position, duration), color = Color.White, fontSize = 12.sp)
         }
     }
+}
+
+internal fun playbackTime(positionMs: Int, durationMs: Int): String {
+    fun seconds(ms: Int) = if (durationMs < 1000) "0.${ms.toString().padStart(3, '0')}" else (ms / 1000).toString()
+    return "${seconds(positionMs.coerceIn(0, durationMs))} / ${seconds(durationMs)} 秒"
 }
