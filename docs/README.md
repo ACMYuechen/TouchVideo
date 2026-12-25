@@ -9,6 +9,7 @@
 | 这一步准备开发什么、怎么完成 | [视频审核、同校发布与下架](delivery/records/2026-12-24-video-moderation.md) · [全部开发步骤](delivery/records/) |
 | 已有能力、代码入口和后续工作 | [工程基础](delivery/modules/foundation.md) |
 | 启动、配置、开发、检查与排障 | [本地后端开发](engineering/local-development.md) |
+| 上传请求如何写入文件、生成作品和处理失败重试 | [视频上传后端源码导读](engineering/video-upload.md) |
 | 为什么采用这些方案 | [关键决策记录](decisions.md) |
 | 当时验证了什么 | [本地后端验收记录](delivery/records/2026-12-16-foundation.md) |
 
