@@ -55,6 +55,7 @@ func item(u *model.Uploads, videos map[uint64]model.Videos) types.Upload {
 		data.VideoID = strconv.FormatUint(u.VideoID, 10)
 		v := videos[u.VideoID]
 		data.VideoStatus = v.Status
+		data.ReviewReason = v.ReviewReason
 		data.ProcessingError = v.ProcessingError
 		data.ProcessingRetryable = retryable(&v)
 	}

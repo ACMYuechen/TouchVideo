@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 
@@ -29,6 +30,7 @@ type CommonLogic struct {
 	key       []byte
 	hashSlots chan struct{}
 	schools   []types.School
+	admins    []uint64
 }
 
 func NewCommonLogic(users accountmodel.UsersModel, cache *redis.Client, sender Sender, c config.Config) (*CommonLogic, error) {
@@ -44,6 +46,7 @@ func NewCommonLogic(users accountmodel.UsersModel, cache *redis.Client, sender S
 	}
 	return &CommonLogic{
 		schools:   schools,
+		admins:    c.AdminUserIDs,
 		users:     users,
 		cache:     cache,
 		sender:    sender,
@@ -138,4 +141,16 @@ func emptyResponse(ctx context.Context, err error) (*types.EmptyResponse, error)
 // HasSchool checks the live account against the enabled school catalogue.
 func (l *CommonLogic) HasSchool(user accountmodel.Users, id string) bool {
 	return user.SchoolID != nil && *user.SchoolID == id && l.school(id) != nil
+}
+
+func (l *CommonLogic) IsAdmin(id uint64) bool {
+	return id != 0 && slices.Contains(l.admins, id)
+}
+
+// SchoolName returns an empty string when a school is no longer available.
+func (l *CommonLogic) SchoolName(id string) string {
+	if s := l.school(id); s != nil {
+		return s.Name
+	}
+	return ""
 }

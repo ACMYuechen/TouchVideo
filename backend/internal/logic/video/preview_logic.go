@@ -49,12 +49,35 @@ func (l *CommonLogic) RetryProcessing(ctx context.Context, id uint64) (*types.Up
 	return NewGetUploadLogic(ctx, l).GetUpload(&types.UploadRequest{ID: v.UploadID})
 }
 
+func validGeneration(v *model.Videos) bool {
+	return generationName.MatchString(strconv.FormatUint(v.ID, 10) + "-" + v.ProcessKey)
+}
+
+// Access is evaluated for every cover, HEAD and playback request, including ranges.
+func (l *CommonLogic) canView(user accountmodel.Users, v *model.Videos) bool {
+	owner := user.ID == v.UserID
+	switch v.Status {
+	case model.Private, model.ReviewRejected:
+		return owner
+	case model.PendingReview:
+		return owner || (v.SubmittedAt != nil && l.account.IsAdmin(user.ID))
+	case model.Published:
+		return v.SubmittedAt != nil && (owner || l.account.IsAdmin(user.ID) || l.account.HasSchool(user, v.SchoolID))
+	default:
+		return false
+	}
+}
+
 func (l *CommonLogic) OpenPreview(ctx context.Context, id uint64, cover bool) (*os.File, error) {
-	v, err := l.ownedVideo(ctx, id)
+	user, err := middleware.CurrentUser(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if v.Status != model.PendingReview || !generationName.MatchString(strconv.FormatUint(v.ID, 10)+"-"+v.ProcessKey) {
+	v, err := l.videos.FindOne(ctx, id)
+	if err != nil {
+		return nil, accountmodel.ErrDependency
+	}
+	if v == nil || !l.canView(user, v) || !validGeneration(v) {
 		return nil, errVideoNotFound
 	}
 	name := playbackName

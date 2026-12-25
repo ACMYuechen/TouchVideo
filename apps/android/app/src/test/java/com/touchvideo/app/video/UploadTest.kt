@@ -52,6 +52,61 @@ class UploadTest {
 
     private suspend fun UploadViewModel.idle() = withTimeout(5000) { state.first { it.owner != null && !it.busy } }
 
+    @Test fun privateVideoRequiresExplicitSubmissionAndMatchingSchool() = runBlocking {
+        val privateItem = ready.replace("pending_review", "private")
+        val vm = UploadViewModel(repo)
+        reply("""{"items":[$privateItem]}""")
+        vm.open(owner.copy(school = School("bay", "蓝湾")))
+        vm.submitReview(vm.idle().items.single())
+        assertEquals(1, server.requestCount)
+
+        reply("""{"items":[$privateItem]}""")
+        vm.open(owner)
+        val item = vm.idle().items.single()
+        assertTrue(item.canPlay && item.canSubmit)
+        reply(ready)
+        vm.submitReview(item)
+        vm.submitReview(item)
+        val submitted = vm.idle().items.single()
+        assertTrue(submitted.canPlay && !submitted.canSubmit)
+        vm.submitReview(item)
+        vm.submitReview(submitted)
+        assertEquals(3, server.requestCount)
+        repeat(2) { assertEquals("GET", server.takeRequest().method) }
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/videos/8/submit", request.path)
+        assertEquals("Bearer test", request.getHeader("Authorization"))
+        assertEquals(0L, request.bodySize)
+    }
+
+    @Test fun refreshShowsReasonAndDisablesTakenDownMedia() = runBlocking {
+        val vm = UploadViewModel(repo)
+        fun review(status: String, reason: String) {
+            val item = ready.replace("pending_review", status).dropLast(1) + ""","review_reason":"$reason"}"""
+            reply("""{"items":[$item]}""")
+        }
+        review("review_rejected", "描述不符")
+        vm.open(owner)
+        val rejected = vm.idle().items.single()
+        assertEquals("描述不符", rejected.reviewReason)
+        assertTrue(rejected.canPlay && !rejected.canSubmit && !rejected.canReprocess)
+        review("published", "")
+        vm.reload()
+        val published = vm.idle().items.single()
+        assertTrue(published.canPlay && !published.canSubmit)
+        review("taken_down", "已撤回")
+        vm.reload()
+        val removed = vm.idle().items.single()
+        assertEquals("已撤回", removed.reviewReason)
+        assertFalse(removed.canPlay || removed.canSubmit || removed.canReprocess)
+        vm.play(removed)
+        vm.play(published)
+        assertNull(vm.cover(removed))
+        assertNull(vm.idle().playback)
+        assertEquals(3, server.requestCount)
+    }
+
     @Test fun reprocessOnlyFailedVideoWithoutResendingDraft() = runBlocking {
         val failed = completed.dropLast(1) +
             ""","video_status":"processing_failed","processing_error":"TRANSCODE_FAILED","processing_retryable":true}"""

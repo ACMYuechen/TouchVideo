@@ -17,6 +17,8 @@ type (
 	// VideosModel 原生 DB 接口，不走缓存
 	VideosModel interface {
 		videosModel
+		ReviewPage(ctx context.Context, status string, before uint64, limit int) ([]Videos, error)
+		Transition(ctx context.Context, v *Videos, actor uint64, next, reason string) error
 		ForOwner(ctx context.Context, owner uint64, ids []uint64) (map[uint64]Videos, error)
 		ClaimNext(ctx context.Context, key string) (*Videos, error)
 		Finish(ctx context.Context, v *Videos, code string) error
@@ -75,7 +77,7 @@ func (m *customVideosModel) ClaimNext(ctx context.Context, key string) (*Videos,
 
 // The process key also identifies the only generation of media that can be served.
 func (m *customVideosModel) Finish(ctx context.Context, v *Videos, code string) error {
-	status := PendingReview
+	status := Private
 	if code != "" {
 		status = ProcessingFailed
 	}

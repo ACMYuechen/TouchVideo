@@ -44,12 +44,17 @@ internal data class Upload(
     @SerializedName("video_id") val videoId: String?,
     val retryable: Boolean,
     @SerializedName("video_status") val videoStatus: String? = null,
+    @SerializedName("review_reason") val reviewReason: String? = null,
     @SerializedName("processing_error") val processingError: String? = null,
     @SerializedName("processing_retryable") val processingRetryable: Boolean = false,
 ) {
     val description get() = text.orEmpty()
     val complete get() = status == "completed" && !videoId.isNullOrBlank()
-    val canPlay get() = complete && videoStatus == "pending_review"
+    val canPlay get() = complete && when (videoStatus) {
+        "private", "pending_review", "published", "review_rejected" -> true
+        else -> false
+    }
+    val canSubmit get() = complete && videoStatus == "private"
     val canReprocess get() = complete && videoStatus == "processing_failed" && processingRetryable
     val waiting get() = status == "uploading" || status == "verifying"
     val canSend get() = retryable && (status == "pending" || status == "failed")
@@ -80,6 +85,12 @@ internal interface UploadApi {
         @Header("Authorization") bearer: String,
         @Query("before") before: String?,
     ): Response<Envelope<UploadList>>
+
+    @POST("videos/{id}/submit")
+    suspend fun submitReview(
+        @Header("Authorization") bearer: String,
+        @Path("id") videoId: String,
+    ): Response<Envelope<Upload>>
 
     @POST("videos/{id}/retry")
     suspend fun retryProcessing(

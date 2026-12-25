@@ -47,7 +47,7 @@ func (f *fixture) resource(method, path, token, byteRange string, status int) (h
 	return res.Header, data
 }
 
-func (f *fixture) waitReview(token, id string) types.Upload {
+func (f *fixture) waitPrivate(token, id string) types.Upload {
 	f.Helper()
 	deadline := time.Now().Add(40 * time.Second)
 	for time.Now().Before(deadline) {
@@ -56,7 +56,7 @@ func (f *fixture) waitReview(token, id string) types.Upload {
 			f.Fatal("processing changed upload state")
 		}
 		switch item.VideoStatus {
-		case model.PendingReview:
+		case model.Private:
 			return item
 		case model.PendingProcessing, model.Processing:
 			time.Sleep(200 * time.Millisecond)
@@ -70,7 +70,7 @@ func (f *fixture) waitReview(token, id string) types.Upload {
 
 func (f *fixture) checkPreview(done types.Upload, author, same, other string) {
 	f.Helper()
-	ready := f.waitReview(author, done.ID)
+	ready := f.waitPrivate(author, done.ID)
 	if ready.VideoID != done.VideoID || ready.ProcessingError != "" || ready.ProcessingRetryable {
 		f.Fatal("invalid processing result")
 	}
@@ -108,7 +108,7 @@ func (f *fixture) checkPreview(done types.Upload, author, same, other string) {
 	f.resource("HEAD", path, same, "", 404)
 	f.resource("GET", path, other, "bytes=13-45", 404)
 	f.resource("POST", id+"/retry", author, "", 200)
-	if f.upload("GET", "/"+ready.ID, author, nil, 200, "OK").VideoStatus != model.PendingReview {
+	if f.upload("GET", "/"+ready.ID, author, nil, 200, "OK").VideoStatus != model.Private {
 		f.Fatal("success requeued")
 	}
 }
@@ -173,12 +173,12 @@ func TestProcessingRecovery(t *testing.T) {
 			t.Fatal("invalid retry response")
 		}
 	}
-	f.waitReview(token, u.ID)
+	f.waitPrivate(token, u.ID)
 	if err := videos.Finish(t.Context(), &v, "TRANSCODE_FAILED"); !errors.Is(err, model.ErrStale) {
 		t.Fatal("stale failure replaced preview")
 	}
 	items := f.uploads(token, "")
-	if len(items) != 1 || items[0].VideoStatus != model.PendingReview {
+	if len(items) != 1 || items[0].VideoStatus != model.Private {
 		t.Fatal("list out of date")
 	}
 	matches, err := filepath.Glob(filepath.Join(f.Config.UploadDir, "processed", id+"-*", "*"))

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,7 +14,8 @@ import (
 
 type Config struct {
 	rest.RestConf
-	UploadDir        string `json:",default=videos"`
+	AdminUserIDs     []uint64 `json:",optional"`
+	UploadDir        string   `json:",default=videos"`
 	MySQL            MySQLConfig
 	Redis            RedisConfig
 	Auth             AuthConfig
@@ -56,6 +58,18 @@ func Load(path string) (Config, error) {
 	} {
 		if value, ok := os.LookupEnv(name); ok {
 			*target = value
+		}
+	}
+	if raw, ok := os.LookupEnv("ADMIN_USER_IDS"); ok {
+		c.AdminUserIDs = nil
+		if strings.TrimSpace(raw) != "" {
+			for _, part := range strings.Split(raw, ",") {
+				id, err := strconv.ParseUint(strings.TrimSpace(part), 10, 64)
+				if err != nil || id == 0 {
+					return c, fmt.Errorf("ADMIN_USER_IDS must contain positive user IDs")
+				}
+				c.AdminUserIDs = append(c.AdminUserIDs, id)
+			}
 		}
 	}
 	// The default HTTP logger can dump headers and bodies on 5xx responses.

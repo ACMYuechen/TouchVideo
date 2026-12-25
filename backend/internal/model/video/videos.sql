@@ -9,10 +9,13 @@ CREATE TABLE videos (
     status VARCHAR(24) NOT NULL,
     process_key VARCHAR(32) NOT NULL DEFAULT '',
     processing_error VARCHAR(48) NOT NULL DEFAULT '',
+    submitted_at DATETIME(3) NULL,
+    review_reason VARCHAR(200) NOT NULL DEFAULT '',
     created_at DATETIME(3) NULL,
     updated_at DATETIME(3) NULL,
     PRIMARY KEY (id),
     UNIQUE KEY ux_video_upload (upload_id),
     UNIQUE KEY ux_video_storage (storage_key),
-    KEY ix_video_processing (status, updated_at)
+    KEY ix_video_processing (status, updated_at),
+    KEY ix_video_review (status, id)
 ) ENGINE=InnoDB;

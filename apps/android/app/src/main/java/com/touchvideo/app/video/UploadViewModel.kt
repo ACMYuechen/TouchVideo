@@ -19,7 +19,7 @@ import java.io.InputStream
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 
-internal enum class UploadStep { READING, CHECKING, PREPARING, SENDING, CONFIRMING, LISTING, PLAYBACK, REPROCESSING }
+internal enum class UploadStep { READING, CHECKING, PREPARING, SENDING, CONFIRMING, LISTING, PLAYBACK, REPROCESSING, SUBMITTING }
 
 internal data class UploadState(
     val owner: User? = null,
@@ -30,6 +30,7 @@ internal data class UploadState(
     val percent: Int = 0,
     val task: Upload? = null,
     val playback: Playback? = null,
+    val reviewItemId: String? = null,
     val revision: Int = 0,
     val items: List<Upload> = emptyList(),
     val cursor: String? = null,
@@ -114,6 +115,15 @@ internal class UploadViewModel(private val repo: UploadRepository) : ViewModel()
         }
         val first = repo.list(null)
         ui = ui.copy(items = first.items, cursor = first.cursor, revision = ui.revision + 1)
+    }
+
+    fun submitReview(item: Upload) {
+        if (!item.canSubmit || item !in ui.items || item.school != ui.owner?.school?.id) return
+        run(UploadStep.SUBMITTING) {
+            ui = ui.copy(reviewItemId = item.id)
+            val updated = repo.submitReview(item)
+            ui = ui.copy(items = ui.items.map { if (it.id == updated.id) updated else it })
+        }
     }
 
     fun retryProcessing(item: Upload) {
@@ -213,7 +223,7 @@ internal class UploadViewModel(private val repo: UploadRepository) : ViewModel()
 
     private fun run(step: UploadStep, block: suspend () -> Unit) {
         if (ui.busy || ui.owner == null) return
-        ui = ui.copy(step = step, error = null, notice = null)
+        ui = ui.copy(step = step, error = null, notice = null, reviewItemId = null)
         work = viewModelScope.launch {
             try {
                 block()

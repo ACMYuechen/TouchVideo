@@ -14,6 +14,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
       REDIS_ADDR: redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
       AUTH_SECRET: ${AUTH_SECRET:-}
       EMAIL_MODE: ${EMAIL_MODE:-disabled}
       EMAIL_SMTP_ADDR: ${EMAIL_SMTP_ADDR:-smtp.qq.com:465}

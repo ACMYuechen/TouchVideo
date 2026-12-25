@@ -25,6 +25,7 @@ func Run(db *gorm.DB) error {
 		accountmodel.NewUsersModel(conn),
 		videomodel.NewUploadsModel(conn),
 		videomodel.NewVideosModel(conn),
+		videomodel.NewReviewsModel(conn),
 	)
 }
 

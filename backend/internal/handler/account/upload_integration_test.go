@@ -234,7 +234,7 @@ func TestVideoUpload(t *testing.T) {
 	}
 	f.checkPreview(done, a, b, c)
 	var videos []videomodel.Videos
-	if err = f.DB.Where("upload_id = ?", u.ID).Find(&videos).Error; err != nil || len(videos) != 1 || videos[0].Status != videomodel.PendingReview || videos[0].DurationMS != 60000 {
+	if err = f.DB.Where("upload_id = ?", u.ID).Find(&videos).Error; err != nil || len(videos) != 1 || videos[0].Status != videomodel.Private || videos[0].DurationMS != 60000 {
 		t.Fatal("unexpected stored video")
 	}
 	key := videos[0].StorageKey

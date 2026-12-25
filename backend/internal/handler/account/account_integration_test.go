@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,9 +76,13 @@ type body = map[string]string
 // the same Redis challenges, persists users and serves every other request.
 func (f *fixture) request(method, path, token string, payload body, status int, code string) json.RawMessage {
 	f.Helper()
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		f.Fatal(err)
+	var raw []byte
+	if payload != nil {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			f.Fatal(err)
+		}
+		raw = data
 	}
 	req, err := http.NewRequest(method, os.Getenv("TOUCHVIDEO_API_URL")+"/api/v1/"+path, bytes.NewReader(raw))
 	if err != nil {
@@ -112,7 +117,7 @@ func (f *fixture) request(method, path, token string, payload body, status int, 
 	if resp.StatusCode != status || result.Code != code || result.RequestID != "auth-integration" || resp.Header.Get("Cache-Control") != "no-store" {
 		f.Fatalf("%s: got HTTP %d %s, wanted %d %s with request ID and no-store", path, resp.StatusCode, result.Code, status, code)
 	}
-	if status != 200 || (path != "auth/login/code" && path != "auth/login/password" && path != "users/me" && path != "schools" && path != "users/me/school") {
+	if status != 200 || (path != "auth/login/code" && path != "auth/login/password" && path != "users/me" && path != "schools" && path != "users/me/school" && !strings.HasPrefix(path, "admin/videos?")) {
 		if string(result.Data) != "null" {
 			f.Fatalf("%s unexpectedly returned data", path)
 		}

@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.touchvideo.app.video.Playback
 import com.touchvideo.app.video.Upload
 import com.touchvideo.app.video.UploadState
+import com.touchvideo.app.video.UploadStep
 import com.touchvideo.app.video.UploadViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -40,12 +41,50 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+@Composable
+private fun ReviewSubmission(item: Upload, state: UploadState, model: UploadViewModel) {
+    val school = state.owner?.school
+    if (school == null || school.id != item.school) {
+        Text("当前学校与上传时不一致，无法提交审核", color = Muted, fontSize = 13.sp)
+        return
+    }
+    var confirming by remember(item.videoId, school.id) { mutableStateOf(false) }
+    val selected = state.reviewItemId == item.id
+    if (selected && state.error != null) {
+        Text(uploadProblem(state.error), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+    }
+    OutlinedButton({ confirming = true }, enabled = !state.busy && state.cooldown == 0) {
+        Text(if (selected && state.step == UploadStep.SUBMITTING) "提交中…" else "提交审核")
+    }
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("提交审核？") },
+            text = {
+                val title = item.description.ifBlank { "视频 #${item.id}" }
+                Text("《$title》属于${school.name}。提交后运营人员可预览，审核通过后${school.name}的用户可观看。")
+            },
+            confirmButton = {
+                TextButton(enabled = !state.busy, onClick = {
+                    confirming = false
+                    model.submitReview(item)
+                }) { Text("确认提交") }
+            },
+            dismissButton = { TextButton({ confirming = false }) { Text("取消") } },
+        )
+    }
+}
+
 private val dateFormat = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault())
 
 @Composable
 internal fun UploadRow(item: Upload, state: UploadState, model: UploadViewModel) {
     val status = when {
-        item.canPlay -> "待审核"
+        item.canSubmit -> "仅自己可见"
+        item.complete && item.videoStatus == "pending_review" -> "待审核"
+        item.complete && item.videoStatus == "published" -> "已发布 · 同校可见"
+        item.complete && item.videoStatus == "review_rejected" -> "审核拒绝"
+        item.complete && item.videoStatus == "taken_down" -> "已下架"
         item.complete && item.videoStatus == "processing" -> "处理中"
         item.complete && item.videoStatus == "processing_failed" -> "处理失败"
         item.complete -> "已上传，待处理"
@@ -76,6 +115,10 @@ internal fun UploadRow(item: Upload, state: UploadState, model: UploadViewModel)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(status, color = if (item.complete) Purple else Muted, fontSize = 14.sp)
                 if (item.canPlay) Text("  ·  点击预览", color = Muted, fontSize = 13.sp)
+            }
+            if (item.canSubmit) ReviewSubmission(item, state, model)
+            if (!item.reviewReason.isNullOrBlank()) {
+                Text("原因　${item.reviewReason}", color = Ink, fontSize = 14.sp)
             }
             if (!item.errorCode.isNullOrBlank()) Text(uploadProblem(item.errorCode), color = Muted, fontSize = 13.sp)
             if (item.videoStatus == "processing_failed") {

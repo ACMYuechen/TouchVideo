@@ -102,7 +102,7 @@ private fun UploadForm(
             ) {
                 Text("作品所属学校", fontSize = 13.sp, color = Muted)
                 Text(user.school.name, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                Text("仅自己可见，上传后不会公开发布", fontSize = 13.sp, color = Muted)
+                Text("上传后仅自己可见。提交审核并通过后，同校用户可观看。", fontSize = 13.sp, color = Muted)
             }
             if (state.draft == null) {
                 Text("选择一个 MP4 视频，时长不超过 60 秒，大小不超过 100 MiB。支持 H.264 视频和 AAC 音频。", color = Muted)
@@ -112,7 +112,9 @@ private fun UploadForm(
             }
         }
         state.notice?.let { Text(it, color = Purple) }
-        state.error?.let { Text(uploadProblem(it), color = MaterialTheme.colorScheme.error) }
+        if (state.reviewItemId == null) {
+            state.error?.let { Text(uploadProblem(it), color = MaterialTheme.colorScheme.error) }
+        }
         HorizontalDivider(color = Soft, thickness = 2.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("我的上传", Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -216,6 +218,7 @@ private fun Preview(file: File) {
 }
 
 internal fun uploadProblem(code: String) = when (code) {
+    "VIDEO_STATE_CHANGED", "VIDEO_NOT_FOUND" -> "作品状态已变更，请刷新后查看"
     "PREVIEW_UNAVAILABLE" -> "暂时无法预览，请刷新后重试"
     "PROCESSING_UNAVAILABLE" -> "暂时无法重新处理，请刷新后重试"
     "SOURCE_MISSING" -> "原视频不可用，请重新上传"

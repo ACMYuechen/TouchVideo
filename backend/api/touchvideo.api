@@ -158,8 +158,8 @@ type (
 		ID uint64 `path:"id"`
 	}
 	VideoRequest {
-        ID uint64 `path:"id"`
-    }
+		ID uint64 `path:"id"`
+	}
 	ListUploadsRequest {
 		Before uint64 `form:"before,optional"`
 	}
@@ -173,10 +173,46 @@ type (
 		Retryable bool `json:"retryable"`
 		VideoID string `json:"video_id"`
 		VideoStatus string `json:"video_status"`
+		ReviewReason string `json:"review_reason"`
 		ProcessingError string `json:"processing_error"`
 		ProcessingRetryable bool `json:"processing_retryable"`
 		CreatedAt int64 `json:"created_at"`
 	}
+	ReviewRequest {
+		ID uint64 `path:"id"`
+		Action string `json:"action"`
+		Reason string `json:"reason,optional"`
+	}
+
+	ReviewListRequest {
+		Status string `form:"status"`
+		Before uint64 `form:"before,optional"`
+	}
+
+	ReviewItem {
+		ID string `json:"id"`
+		AuthorID string `json:"author_id"`
+		SchoolID string `json:"school_id"`
+		SchoolName string `json:"school_name"`
+		Description string `json:"description"`
+		DurationMS int64 `json:"duration_ms"`
+		Status string `json:"status"`
+		SubmittedAt int64 `json:"submitted_at"`
+		ReviewReason string `json:"review_reason"`
+	}
+
+	ReviewList {
+		Items []ReviewItem `json:"items"`
+		NextCursor string `json:"next_cursor"`
+	}
+
+	ReviewListResponse {
+		Code string `json:"code"`
+		Message string `json:"message"`
+		Data ReviewList `json:"data"`
+		RequestID string `json:"request_id"`
+	}
+
 	UploadResponse {
 		Code string `json:"code"`
 		Message string `json:"message"`
@@ -213,11 +249,21 @@ service touchvideo-api {
 	@handler RetryProcessing
 	post /videos/:id/retry (VideoRequest) returns (UploadResponse)
 
-	// Author only. Binary JPEG.
+	@handler SubmitVideo
+	post /videos/:id/submit (VideoRequest) returns (UploadResponse)
+
+	@handler ListReviews
+	get /admin/videos (ReviewListRequest) returns (ReviewListResponse)
+
+	// action: approve, reject, take_down. Reason required for reject and take_down.
+	@handler ReviewVideo
+	post /admin/videos/:id/review (ReviewRequest) returns (EmptyResponse)
+
+	// Binary JPEG. Access checked on every request.
 	@handler VideoCover
 	get /videos/:id/cover (VideoRequest)
 
-	// Author only. Streaming MP4 with byte ranges.
+	// Streaming MP4 with byte ranges.
 	@handler VideoPlayback
 	get /videos/:id/playback (VideoRequest)
 

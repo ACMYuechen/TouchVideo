@@ -116,7 +116,7 @@ build() {
 run_tests() (
   # This generated project name is never the developer's Compose project.
   local test_project="touchvideo-test-$(date +%s)-$$"
-  export API_PORT=0
+  export API_PORT=0 ADMIN_USER_IDS=900000001
   tdc() { dc --project-name "$test_project" "$@"; }
   cleanup() {
     local status=$?
@@ -154,7 +154,7 @@ run_tests() (
     api go test -tags integration -count=1 ./...
   local users_before video_key preview_key
   video_key=$(sql 'SELECT storage_key FROM videos ORDER BY id LIMIT 1')
-  preview_key=$(sql "SELECT CONCAT(id, '-', process_key) FROM videos WHERE status = 'pending_review' ORDER BY id LIMIT 1")
+  preview_key=$(sql "SELECT CONCAT(id, '-', process_key) FROM videos WHERE status = 'private' ORDER BY id LIMIT 1")
   [[ -n "$video_key" && -n "$preview_key" ]]
   users_before=$(sql 'SELECT COUNT(*) FROM users')
   [[ "$users_before" -gt 0 ]]
@@ -191,7 +191,7 @@ run_tests() (
   [[ "$(redis_cli GET foundation:smoke)" == preserved ]]
   [[ "$(sql 'SELECT storage_key FROM videos ORDER BY id LIMIT 1')" == "$video_key" ]]
   tdc exec -T api test -s "/var/lib/touchvideo/videos/$video_key"
-  [[ "$(sql "SELECT CONCAT(id, '-', process_key) FROM videos WHERE status = 'pending_review' ORDER BY id LIMIT 1")" == "$preview_key" ]]
+  [[ "$(sql "SELECT CONCAT(id, '-', process_key) FROM videos WHERE status = 'private' ORDER BY id LIMIT 1")" == "$preview_key" ]]
   tdc exec -T api test -s "/var/lib/touchvideo/videos/processed/$preview_key/preview.mp4"
   tdc exec -T api test -s "/var/lib/touchvideo/videos/processed/$preview_key/cover.jpg"
 

@@ -1,0 +1,190 @@
+:root {
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #1b2037;
+  background: #f6f7fb;
+  font-size: 14px;
+  --muted: #687086;
+  --violet: #6044db;
+  --line: #e3e6ef;
+  --soft: #f2efff;
+  --red: #bc354a;
+}
+
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+h1 { font-size: 27px; letter-spacing: -.5px }
+h2 { font-size: 16px }
+h3 { font-size: 17px; line-height: 1.6; overflow-wrap: anywhere }
+p { line-height: 1.7; color: var(--muted) }
+small { font-size: 12px }
+button, input, textarea { font: inherit; color: inherit; border-radius: 9px; border: 1px solid var(--line) }
+input, textarea { width: 100%; padding: 12px 14px; background: white }
+input::placeholder, textarea::placeholder { color: #9197ab }
+textarea { resize: vertical; line-height: 1.6 }
+label { display: block; margin: 22px 0 8px; font-weight: 600 }
+button {
+  background: white; padding: 9px 16px; cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; font-weight: 550; transition: background .16s, color .16s;
+}
+button:disabled { cursor: default; opacity: .45 }
+button:hover:enabled { color: var(--violet); background: var(--soft) }
+:focus-visible { outline: 3px solid #a799ff; outline-offset: 2px }
+button svg, .facts svg, .account svg, .reason svg { width: 17px; height: 17px; flex-shrink: 0 }
+button.primary, button.danger { background: var(--violet); color: white; border-color: transparent }
+button.primary:hover:enabled { background: #5034c1; color: white }
+button.danger, button.warning:hover:enabled { background: var(--red); color: white }
+button.danger:hover:enabled { background: #9d253b; color: white }
+button.warning { color: var(--red); border-color: #f3c5cb }
+button.icon, button.subtle { border: none; background: transparent; padding: 9px; color: var(--muted) }
+[role=alert], .over { color: var(--red) }
+.spin { animation: spin 1.3s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+
+/* 登录 */
+.login { display: grid; place-items: center; min-height: 100dvh; padding: 24px; background: #f1f2fa }
+.login-card {
+  display: grid; grid-template-columns: 45% 55%; width: min(920px, 100%); min-height: 530px;
+  background: white; box-shadow: 0 16px 70px #28215515; border-radius: 24px; overflow: hidden;
+}
+.login aside {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 40px;
+  color: white; background: linear-gradient(145deg, #382594, #7253ed 62%, #9172fa); padding: 40px;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 750; letter-spacing: -.8px }
+.logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; color: white; background: var(--violet) }
+.logo svg, .play svg { transform: translateX(1px) }
+aside .logo { background: white; color: var(--violet) }
+.tagline { font-size: 13px; letter-spacing: 2px; color: #f3eeff }
+.art {
+  width: 78%; max-width: 243px; aspect-ratio: 1; position: relative; align-self: center;
+  border-radius: 20%; background: #ffffff15; transform: rotate(-14deg);
+}
+.art::before {
+  content: ""; position: absolute; inset: 0; transform: rotate(28deg); border: 1px solid #ffffff55;
+  border-radius: inherit; background: #fff1;
+}
+.frame {
+  position: absolute; inset: 0; background: linear-gradient(#a8aeff, #ffe4da 58%, #9085ff);
+  border-radius: inherit; overflow: hidden; transform: rotate(14deg); box-shadow: 0 18px 45px #28156642;
+}
+.sun { position: absolute; width: 24%; aspect-ratio: 1; background: #fff0cb; border-radius: 50%; top: 16%; right: 17% }
+.ridge, .lake { position: absolute; width: 140%; height: 80%; border-radius: 50% }
+.ridge { transform: rotate(18deg); top: 41%; left: -42%; background: linear-gradient(140deg, #8270d4, #baa7ff) }
+.lake { transform: rotate(-19deg); top: 54%; right: -24%; background: linear-gradient(165deg, #674fd0, #241958) }
+.play {
+  position: absolute; inset: 33%; transform: rotate(14deg); border-radius: 50%; display: grid; place-items: center;
+  background: #ffffff32; border: 1px solid #fffb; backdrop-filter: blur(8px);
+}
+.track { position: absolute; height: 4px; width: 70%; left: 6%; bottom: 14%; border-radius: 4px; background: #fff6; transform: rotate(14deg) }
+.track i { display: block; width: 36%; height: 100%; background: white; border-radius: inherit }
+.login form { align-self: center; padding: 52px clamp(36px, 5vw, 78px) }
+.login form p { margin-top: 10px }
+.password { position: relative }
+.password input { padding-right: 46px }
+.password button { position: absolute; right: 5px; top: 50%; transform: translateY(-50%) }
+.login .primary { width: 100%; margin-top: 30px; padding: 13px }
+
+/* 作品列表和播放器 */
+header { background: white; border-bottom: 1px solid var(--line) }
+.bar, .workspace { width: min(1192px, 93%); margin: auto }
+.bar, .heading, .panel-heading, .pages, .account, .actions, .facts, .facts span, nav, .reason span, .notice {
+  display: flex; align-items: center; gap: 10px;
+}
+.bar { height: 70px; gap: 20px }
+.divider { width: 1px; background: var(--line); height: 20px }
+.product, .account, .pages, .panel-heading span, .facts, .reason span { color: var(--muted) }
+.account { margin-left: auto; font-size: 13px; max-width: 45%; min-width: 0 }
+.account span, .summary > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.account svg { color: var(--violet) }
+.workspace { padding: 32px 0 56px }
+.heading, .panel-heading, .notice { justify-content: space-between }
+nav { border-bottom: 1px solid var(--line); margin: 16px 0 22px; gap: 26px }
+nav button { background: none; border: 0; border-radius: 0; padding: 14px 4px; color: var(--muted); font-size: 15px }
+nav button[aria-pressed=true] { color: var(--violet); box-shadow: 0 2px var(--violet) }
+.notice { background: #ece9ff; color: #5038b4; border-radius: 10px; margin-bottom: 16px; padding: 6px 12px 6px 16px }
+.columns { display: grid; align-items: start; grid-template-columns: 35% minmax(0, 1fr); gap: 22px }
+.panel { background: white; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 3px 14px #24223d04; min-width: 0 }
+.panel-heading { padding: 16px 22px; min-height: 60px }
+.panel-heading span { font-size: 13px }
+.queue { display: flex; flex-direction: column; height: clamp(488px, 72vh, 760px) }
+.rows { overflow: auto; flex-grow: 1; padding: 0 12px }
+.row { padding: 12px; gap: 14px; border: 1px solid transparent; justify-content: flex-start; width: 100%; text-align: left; border-radius: 12px; margin-bottom: 4px }
+.row[aria-pressed=true] { background: #f5f3ff; border-color: #c8bdff; color: var(--violet) }
+.row > svg { color: #a8adbd; margin-left: auto }
+.row[aria-pressed=true] > svg { color: var(--violet) }
+.cover { position: relative; background: #eef0f6; width: 64px; height: 80px; border-radius: 8px; flex-shrink: 0; overflow: hidden; display: grid; place-items: center; color: #9299ae }
+.cover img { width: 100%; height: 100%; position: absolute; object-fit: cover }
+.cover small { position: absolute; bottom: 4px; right: 4px; font-size: 11px; padding: 1px 5px; background: #121322ad; color: white; border-radius: 4px }
+.summary { min-width: 0; display: flex; flex-direction: column; gap: 7px }
+.summary strong { font-size: 15px; font-weight: 600 }
+.summary span, .summary small { color: var(--muted); font-weight: 400 }
+.summary span { font-size: 13px }
+.pages { border-top: 1px solid var(--line); padding: 12px; font-size: 13px; justify-content: center; gap: 18px }
+.pages button { padding: 7px }
+.detail { padding: 0 22px }
+.detail .panel-heading { padding: 16px 0 }
+.panel-heading .badge { border-radius: 30px; padding: 4px 12px; color: var(--muted); background: #f1f2f6 }
+.badge.pending_review { background: #fff4dc; color: #955903 }
+.badge.published { background: #e0f8f1; color: #047254 }
+.badge.review_rejected { background: #fff0f0; color: var(--red) }
+.player { display: grid; place-items: center; background: #151621; height: clamp(300px, 44vh, 540px); color: white; border-radius: 10px; overflow: hidden }
+video { display: block; width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: contain }
+.placeholder, .empty { display: grid; place-items: center; gap: 12px }
+.placeholder { color: #c1c5d8 }
+.empty { min-height: 360px; align-content: center; color: #8a91a6 }
+.empty h2 { font-weight: 500; color: var(--muted) }
+.information { padding: 18px 0 }
+.facts, .reason span { flex-wrap: wrap; font-size: 13px; margin-top: 10px; gap: 8px 22px }
+.facts span { gap: 6px }
+.actions { justify-content: flex-end; border-top: 1px solid var(--line); padding: 17px 0; gap: 12px }
+.actions button { min-width: 102px; padding: 10px 19px }
+.reason { padding: 20px; margin-bottom: 24px; border-radius: 12px; background: #f6f7fb }
+.reason h3 { font-size: 14px }
+.reason p { white-space: pre-wrap; margin: 10px 0 24px; color: inherit; overflow-wrap: anywhere }
+.reason span { gap: 6px }
+dialog { color: inherit; width: min(440px, 92%); border: none; border-radius: 18px; padding: 28px }
+dialog::backdrop { background: #14152c75 }
+dialog h2 { font-size: 20px }
+dialog p { margin-top: 12px; overflow-wrap: anywhere }
+dialog small { display: block; text-align: right; margin-top: 4px }
+dialog .actions { padding: 22px 0 0; border: none }
+
+@media (max-width: 900px) {
+  .columns { grid-template-columns: 38% minmax(0, 1fr); gap: 14px }
+  .rows { padding: 0 6px }
+  .row { gap: 8px; padding: 8px }
+  .row > svg { display: none }
+  .detail { padding: 0 15px }
+  .login aside { padding: 30px }
+}
+
+@media (max-width: 700px) {
+  .login { padding: 16px }
+  .login-card { display: block; max-width: 420px; min-height: 0 }
+  .login form, .login aside { padding: 26px }
+  .art, .tagline, .product, .divider { display: none }
+  .bar { gap: 6px; height: 60px }
+  .account { max-width: 32% }
+  .account svg { display: none }
+  .brand { font-size: 17px; gap: 6px }
+  .logo { width: 30px; height: 30px }
+  .workspace { padding: 20px 0 32px }
+  h1 { font-size: 22px }
+  nav { gap: 0; margin: 8px 0 16px; justify-content: space-between }
+  nav button { padding: 12px 2px; gap: 4px; font-size: 14px }
+  .columns { grid-template-columns: minmax(0, 1fr) }
+  .queue { height: auto }
+  .rows { max-height: 175px }
+  .cover { width: 50px; height: 62px }
+  .summary { gap: 4px }
+  .panel-heading, .detail .panel-heading { min-height: 0; padding: 12px 14px }
+  .detail .panel-heading { padding-inline: 0 }
+  .pages { padding: 8px }
+  .player { height: 38vh }
+  .actions button { flex: 1 }
+}
+
+@media (max-width: 380px) {
+  nav svg, .bar .account { display: none }
+  .bar { justify-content: space-between }
+}

@@ -121,6 +121,7 @@ type Upload struct {
 	Retryable           bool   `json:"retryable"`
 	VideoID             string `json:"video_id"`
 	VideoStatus         string `json:"video_status"`
+	ReviewReason        string `json:"review_reason"`
 	ProcessingError     string `json:"processing_error"`
 	ProcessingRetryable bool   `json:"processing_retryable"`
 	CreatedAt           int64  `json:"created_at"`
@@ -142,5 +143,40 @@ type UploadListResponse struct {
 	Code      string     `json:"code"`
 	Message   string     `json:"message"`
 	Data      UploadList `json:"data"`
+	RequestID string     `json:"request_id"`
+}
+
+type ReviewRequest struct {
+	ID     uint64 `path:"id"`
+	Action string `json:"action"`
+	Reason string `json:"reason,optional"`
+}
+
+type ReviewListRequest struct {
+	Status string `form:"status"`
+	Before uint64 `form:"before,optional"`
+}
+
+type ReviewItem struct {
+	ID           string `json:"id"`
+	AuthorID     string `json:"author_id"`
+	SchoolID     string `json:"school_id"`
+	SchoolName   string `json:"school_name"`
+	Description  string `json:"description"`
+	DurationMS   int64  `json:"duration_ms"`
+	Status       string `json:"status"`
+	SubmittedAt  int64  `json:"submitted_at"`
+	ReviewReason string `json:"review_reason"`
+}
+
+type ReviewList struct {
+	Items      []ReviewItem `json:"items"`
+	NextCursor string       `json:"next_cursor"`
+}
+
+type ReviewListResponse struct {
+	Code      string     `json:"code"`
+	Message   string     `json:"message"`
+	Data      ReviewList `json:"data"`
 	RequestID string     `json:"request_id"`
 }

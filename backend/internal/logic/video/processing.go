@@ -102,7 +102,7 @@ func (l *CommonLogic) render(ctx context.Context, v *model.Videos, dir string) s
 	if syscall.Statfs(l.dir, &stat) != nil || stat.Bavail*uint64(stat.Bsize) < 96<<20 || os.Mkdir(dir, 0700) != nil {
 		return "STORAGE_UNAVAILABLE"
 	}
-	// Only the DB transition to pending_review exposes this attempt's files.
+	// Only the DB transition to private exposes this attempt's files.
 	out := filepath.Join(dir, playbackName)
 	args := append([]string{"-nostdin", "-xerror", "-filter_threads", "1"}, mediaInput(source)...)
 	args = append(args, "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",

@@ -27,6 +27,9 @@ func NetworkTimeouts(server *http.Server) {
 
 func RegisterHandlers(server *rest.Server, serverCtx *svc.ServiceContext) {
 	server.AddRoutes(rest.WithMiddlewares([]rest.Middleware{serverCtx.Session},
+		rest.Route{Method: http.MethodPost, Path: "/videos/:id/submit", Handler: video.SubmitVideoHandler(serverCtx)},
+		rest.Route{Method: http.MethodGet, Path: "/admin/videos", Handler: video.ListReviewsHandler(serverCtx)},
+		rest.Route{Method: http.MethodPost, Path: "/admin/videos/:id/review", Handler: video.ReviewVideoHandler(serverCtx)},
 		rest.Route{Method: http.MethodPost, Path: "/videos/:id/retry", Handler: video.RetryProcessingHandler(serverCtx)},
 		rest.Route{Method: http.MethodGet, Path: "/videos/:id/cover", Handler: video.VideoCoverHandler(serverCtx)},
 		rest.Route{Method: http.MethodPost, Path: "/uploads", Handler: video.CreateUploadHandler(serverCtx)},

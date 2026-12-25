@@ -15,7 +15,11 @@ var (
 const (
 	PendingProcessing = "pending_processing"
 	Processing        = "processing"
+	Private           = "private"
 	PendingReview     = "pending_review"
+	Published         = "published"
+	ReviewRejected    = "review_rejected"
+	TakenDown         = "taken_down"
 	ProcessingFailed  = "processing_failed"
 
 	Pending   = "pending"

@@ -44,6 +44,15 @@ internal class UploadRepository(
         return api.send(bearer(), task.id, VideoBody(file, task.size, progress)).checked().valid(task.id)
     }
 
+    suspend fun submitReview(item: Upload): Upload {
+        if (!item.canSubmit) throw AccountError("VIDEO_STATE_CHANGED")
+        val result = api.submitReview(bearer(), requireNotNull(item.videoId)).checked().valid(item.id)
+        if (result.videoId != item.videoId || result.school != item.school ||
+            !result.complete || result.videoStatus !in setOf("pending_review", "published", "review_rejected", "taken_down")
+        ) throw AccountError("INVALID_RESPONSE")
+        return result
+    }
+
     suspend fun retryProcessing(item: Upload): Upload {
         if (!item.canReprocess) throw AccountError("PROCESSING_UNAVAILABLE")
         val result = api.retryProcessing(bearer(), requireNotNull(item.videoId)).checked().valid(item.id)
